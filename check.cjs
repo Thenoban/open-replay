@@ -93,8 +93,11 @@ assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
   const burning = { id: 4, hp: [0, 300, 1000, 200, 2000, 197, 3000, 194, 4010, 191, 5000, 100] };
   assert.deepEqual(vehicleBlows({ contacts: [] }, burning).map((b) => [b.ms, b.end, b.hull, !!b.burning]),
     [[1000, 1000, 100, false], [2000, 4010, 9, true], [5000, 5000, 91, false]]);
+  // Tracked vehicles burn faster, up to 5.8 a second.
+  const tracked = { id: 9, hp: [0, 300, 1000, 294.2, 2000, 288.4, 3000, 282.6] };
+  assert.equal(vehicleBlows({ contacts: [] }, tracked).length, 1);
   // Equal hits of a weapon one second apart are not a fire.
-  const shelled = { id: 5, hp: [0, 300, 1000, 280, 2000, 260, 3000, 240] };
+  const shelled = { id: 5, hp: [0, 300, 1000, 290.1, 2000, 280.2, 3000, 270.3] };
   assert.equal(vehicleBlows({ contacts: [] }, shelled).length, 3);
   // Nor are smaller ones, or hits that each name their shooter.
   const pricked = { id: 6, hp: [0, 300, 1000, 299, 2000, 298, 3000, 297] },
@@ -261,12 +264,28 @@ for (const path of process.argv.slice(2)) {
     assert(rows.some((v, i) => i % 2 === 0 && v >= t - 150 && v <= t + 1100 &&
       rows[i + 1][key] > (rows[i - 1]?.[key] || 0)));
   }
+  // Two revives at once: only the one player within 5 m of the wounded is named. The same
+  // rule must agree with every reviver the counters alone have settled.
+  {
+    const place = (a, t) => {
+      let i = 0;
+      while (i + 6 < a.points.length && a.points[i + 6] <= t) i += 6;
+      return a.points.slice(i + 1, i + 4);
+    }, metres = (a, b, t) => Math.hypot(...place(a, t).map((v, i) => v - place(b, t)[i])) / 100;
+    const ups = r.events.filter((e) => e[2] === "up" && e[4]?.source);
+    for (const [t, id, , , d] of ups) if (d.nearest) assert(metres(byId.get(id), byId.get(d.source), t) <= 5);
+    const known = ups.filter((e) => !e[4].nearest);
+    assert(known.filter(([t, id, , , d]) => metres(byId.get(id), byId.get(d.source), t) <= 5).length >= 0.97 * known.length);
+    const expectedUps = { 2372649: [80, 80, 0], 694746: [54, 54, 0], 759873: [67, 67, 2], 1780376: [134, 134, 4], 2906438: [146, 146, 10] };
+    const all = r.events.filter((e) => e[2] === "up").length;
+    if (expectedUps[r.packets]) assert.deepEqual([all, ups.length, ups.length - known.length], expectedUps[r.packets]);
+  }
   const count = (type, test = () => true) => r.events.filter((e) => e[2] === type && test(e[4])).length;
   // score rows, kills, deaths, wounds, revives | deaths, killers, revives, medics, new wound sources
   const expectedV10 = {
     2372649: [6898, 236, 260, 323, 80, 273, 198, 80, 80, 47],
     694746: [2370, 191, 192, 255, 54, 195, 163, 54, 54, 4],
-    759873: [3146, 237, 238, 318, 67, 240, 201, 67, 65, 6],
+    759873: [3146, 237, 238, 318, 67, 240, 201, 67, 67, 6],
   };
   // Deaths credited to the last wounder: same soldier, no revive in between, never the victim.
   for (const [t, id, , , d] of r.events.filter((e) => e[2] === "dead" && e[4]?.wounder)) {
@@ -372,17 +391,23 @@ for (const path of process.argv.slice(2)) {
         if (touched.get(part.id)?.some((t) => Math.abs(t - part.hp[i]) <= 300)) seen++;
       }
     // A first value that arrives late counts as a blow: the part is gone,
-    // was repaired above that value later, or a hit names it.
+    // was higher later or on another vehicle of that type, or a hit names it.
+    const highest = new Map();
+    for (const a of r.tracks)
+      for (const p of a.parts || [])
+        for (let i = 1; i < p.hp.length; i += 2)
+          highest.set(a.name + p.name, Math.max(highest.get(a.name + p.name) || 0, p.hp[i]));
     for (const a of r.tracks.filter((x) => x.vehicle))
       for (const blow of summarize.vehicleBlows(r, a))
         for (const { part, left } of blow.parts)
           if (left != null)
-            assert(part.hp[1] <= 0 || part.hp.some((v, i) => i % 2 && v > part.hp[1] + 0.5) || touched.get(part.id)?.some((t) => Math.abs(t - part.hp[0]) <= 300), a.name + " " + part.name);
+            assert(part.hp[1] <= 0 || highest.get(a.name + part.name) > part.hp[1] + 0.5 || touched.get(part.id)?.some((t) => Math.abs(t - part.hp[0]) <= 300), a.name + " " + part.name);
     const expectedParts = {
       2372649: [252, 313, 293, 311],
       694746: [136, 76, 71, 91],
       759873: [158, 68, 62, 62],
       1780376: [271, 424, 373, 309],
+      2906438: [204, 148, 117, 335],
     };
     if (expectedParts[r.packets])
       assert.deepEqual([parts.length, losses, seen, r.tracks.filter((a) => a.vehicle)
@@ -418,6 +443,7 @@ for (const path of process.argv.slice(2)) {
         759873: [97, 0, 0, 10, 15, 15, 0],
         1780376: [164, 6, 1, 22, 23, 23, 2],
         356597: [13, 1, 0, 1, 29, 29, 1],
+        2906438: [209, 8, 2, 40, 32, 32, 2],
       };
     if (expectedAir[r.packets])
       assert.deepEqual([kinds("thrown"), kinds("drone"), kinds("uav"), r.air.filter((a) => a.seen).length,

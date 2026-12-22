@@ -56,12 +56,12 @@ function vehicleBlows(match, a) {
     if (by.size === 1) [blow.by] = by;
     blow.parts = [...blow.parts.values()];
   }
-  // A burning vehicle loses the same 2.5 to 4 points of hull every second. Such a chain is
+  // A burning vehicle loses the same 2.5 to 6 points of hull every second. Such a chain is
   // one entry. Other amounts, or hits that each name their shooter, are a weapon.
   const merged = [];
   for (const blow of blows) {
     const last = merged.at(-1);
-    if (last && blow.hull > 2.3 && blow.hull < 4.5 && !(blow.by && last.by) && !blow.parts.length && !last.parts.length && Math.abs(blow.hull - last.tick) < 0.15 && Math.abs(blow.ms - last.end - 1000) < 200) {
+    if (last && blow.hull > 2.3 && blow.hull < 6.5 && !(blow.by && last.by) && !blow.parts.length && !last.parts.length && Math.abs(blow.hull - last.tick) < 0.15 && Math.abs(blow.ms - last.end - 1000) < 200) {
       last.burning = true;
       last.hull += blow.hull;
       last.end = blow.end;

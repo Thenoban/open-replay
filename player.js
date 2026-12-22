@@ -1057,7 +1057,7 @@ function panel(active) {
           (h.seated
             ? " " + say("how.seated")
             : h.tallied
-              ? " " + say("how.tallied")
+              ? " " + say(h.nearest ? "how.nearest" : "how.tallied")
               : h.wounder
                 ? " " + say("how.wounder")
                 : ""),
@@ -2558,6 +2558,7 @@ function momentText(m) {
 function placeMoments() {
   const lane = $("keyMoments"),
     ends = [0, 0],
+    rows = [[], []],
     pins = [...lane.children];
   for (const pin of pins) pin.classList.remove("second");
   const widths = pins.map((pin) => pin.offsetWidth);
@@ -2569,9 +2570,18 @@ function placeMoments() {
       row = free >= 0 ? free : +(ends[1] < ends[0]),
       shift = free >= 0 ? 0 : ends[row] - start;
     pin.classList.toggle("second", row === 1);
-    pin.style.marginLeft = shift + "px";
+    rows[row].push({ pin, x: start + shift, from: start, w: widths[i] });
     ends[row] = start + shift + widths[i] + 1;
   });
+  // Badges pushed past the right edge move back, and push the ones before them.
+  for (const row of rows) {
+    let limit = lane.clientWidth + 8;
+    for (const item of row.reverse()) {
+      item.x = Math.min(item.x, limit - item.w);
+      limit = item.x - 1;
+      item.pin.style.marginLeft = item.x - item.from + "px";
+    }
+  }
 }
 function showMoment(m) {
   selected = null;

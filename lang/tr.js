@@ -158,6 +158,7 @@
   "source.lost": "Kaynak: {name}",
   "how.seated": "(araç silahı koltuğu)",
   "how.tallied": "(skor sayacından)",
+  "how.nearest": "(yanındaki tek aday)",
   "how.wounder": "(son yaralayan)",
   "detail.mate": "Takım arkadaşı, skora ölüm yazılmaz",
   "detail.effect": "Efekt teması {i}/{total}",

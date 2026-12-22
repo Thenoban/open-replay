@@ -158,6 +158,7 @@
   "source.lost": "Source: {name}",
   "how.seated": "(vehicle weapon seat)",
   "how.tallied": "(from the score counter)",
+  "how.nearest": "(only candidate nearby)",
   "how.wounder": "(last to wound)",
   "detail.mate": "Teammate, the game does not count this death",
   "detail.effect": "Effect contact {i}/{total}",

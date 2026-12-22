@@ -333,7 +333,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   #controls { gap: 0; }
   #controls .quiet { padding: 9px 7px; }
   #play { width: 44px; }
-  #time { margin: 0 6px; font-size: 14px; }
+  #time { margin: 0 4px; font-size: 14px; }
   #speed { padding: 7px 2px; }
   #layerToggle { padding: 9px; }
   #layerToggle span, #ticks span:nth-child(even) { display: none; }

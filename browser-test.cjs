@@ -470,6 +470,8 @@ const { chromium } = require("playwright-core"),
       await page.waitForTimeout(200);
       assert(await page.evaluate(() => window.pressedOn.isConnected), "Rebuilt under the pointer");
       await page.mouse.up();
+      // A leader without a soldier on the map opens the events instead.
+      await page.evaluate(() => { tab("units"); peopleView("squads"); });
       await page.waitForFunction(() => !window.pressedOn.isConnected);
       // A release that never arrives must not stop the list for good.
       await page.evaluate(() => {
@@ -657,6 +659,9 @@ const { chromium } = require("playwright-core"),
       assert(
         await page.evaluate(() => document.documentElement.scrollWidth <= 390),
       );
+      await page.setViewportSize({ width: 360, height: 760 });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "Too wide at 360 px");
+      await page.setViewportSize({ width: 390, height: 760 });
       await page.locator("#fit").click();
       for (const code of ["en", "de", "ru", "tr"]) {
         await page.locator("#language").selectOption(code);

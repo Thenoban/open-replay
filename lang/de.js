@@ -158,6 +158,7 @@
   "source.lost": "Quelle: {name}",
   "how.seated": "(Platz an der Fahrzeugwaffe)",
   "how.tallied": "(aus dem Punktezähler)",
+  "how.nearest": "(einziger Kandidat in der Nähe)",
   "how.wounder": "(letzter Verwunder)",
   "detail.mate": "Teamkamerad, das Spiel zählt diesen Tod nicht",
   "detail.effect": "Effekttreffer {i}/{total}",

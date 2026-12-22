@@ -1317,6 +1317,29 @@ function decodeReplay(buffer, progress = () => {}) {
     for (const r of settle("revives", revived, helper)) {
       const source = bodyOf(r.only, r.ms);
       if (source) r.event.push(undefined, { source, tallied: true });
+      r.steps.find((s) => !s.used).used = true;
+    }
+    // Several revives at once leave several counters. A reviver kneels within 5 m, so a
+    // single one that close is named, as long as the player has a counter for each.
+    const spot = (id, t) => {
+      const p = actors.get(id)?.points || [];
+      let i = -1;
+      for (let j = 0; j < p.length && p[j] <= t; j += 6) i = j;
+      return i < 0 ? [NaN, NaN, NaN] : p.slice(i + 1, i + 4);
+    };
+    const picks = [];
+    for (const r of revived) {
+      if (r.event[4]) continue;
+      const own = spot(r.victim, r.ms),
+        close = [...new Set(r.steps.filter((s) => !s.used).map((s) => s.player))]
+          .map((player) => ({ r, player, source: bodyOf(player, r.ms) }))
+          .filter(({ source }) => Math.hypot(...spot(source, r.ms).map((v, i) => v - own[i])) <= 500);
+      if (close.length === 1) picks.push(close[0]);
+    }
+    for (const { r, player, source } of picks) {
+      const rivals = picks.filter((o) => o.player === player && Math.abs(o.r.ms - r.ms) < 1250),
+        steps = new Set(rivals.flatMap((o) => o.r.steps.filter((s) => s.player === player && !s.used)));
+      if (steps.size >= rivals.length) r.event.push(undefined, { source, tallied: true, nearest: true });
     }
   }
   // PlacedBy names a controller. Its player state is the one that controller owns.
