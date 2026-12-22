@@ -126,6 +126,7 @@ dd { margin: 0; text-align: right; font-family: var(--din); }
 #follow { position: absolute; bottom: 12px; right: 12px; max-width: 60%; background: var(--panel); display: flex; gap: 10px; }
 #follow::after { content: "×"; color: var(--soft); }
 #corner { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 8px; justify-items: start; pointer-events: none; max-height: calc(100% - 24px); }
+#legendPanel canvas { width: 20px; height: 20px; margin: 0 4px; }
 #corner details { pointer-events: auto; overflow: auto; min-height: 0; }
 #legendPanel { background: #23282bf0; border-radius: 8px; font-size: 13px; }
 summary { cursor: pointer; padding: 7px 12px; }

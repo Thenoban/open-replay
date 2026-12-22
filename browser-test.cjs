@@ -1,10 +1,28 @@
 const { chromium } = require("playwright-core"),
   assert = require("node:assert/strict"),
   path = require("node:path"),
-  { pathToFileURL } = require("node:url");
+  { pathToFileURL } = require("node:url"),
+  // Game pictures are optional files next to the page.
+  assets = require("node:fs").existsSync(path.join(path.dirname(process.argv[2]), "assets"));
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
+    // Without the pictures the player keeps its own shapes and says nothing about it.
+    if (process.env.BARE) {
+      const bare = await browser.newPage(), asked = [], wrong = [];
+      bare.on("pageerror", (e) => wrong.push(e.message));
+      await bare.route(/assets\//, (route) => (asked.push(route.request().url()), route.abort()));
+      await bare.goto(pathToFileURL(path.resolve(process.argv[2])).href);
+      await bare.locator("#file").setInputFiles(process.argv[3]);
+      await bare.locator("#viewer").waitFor({ timeout: 40000 });
+      await bare.waitForTimeout(500);
+      assert(asked.some((u) => /maps/.test(u)) && asked.some((u) => /icons/.test(u)));
+      assert.deepEqual(await bare.evaluate(() => [terrain, $("density").checked, $("notice").hidden, $("art").disabled]),
+        [null, true, true, true]);
+      assert.deepEqual(wrong, []);
+      console.log("PASS");
+      return;
+    }
     const page = await browser.newPage({
       viewport: { width: 1280, height: 800 },
       locale: "tr-TR",
@@ -89,7 +107,23 @@ const { chromium } = require("playwright-core"),
         el.value = el.max * 0.51;
         el.dispatchEvent(new Event("input"));
       });
-      await page.waitForFunction(() => !window.localMaps || terrain?.complete);
+      // The game's own map becomes the ground by itself and covers everyone on it.
+      if (assets && (await page.evaluate(() => !!extent))) {
+        await page.waitForFunction(() => terrain?.naturalWidth === 4096, null, { timeout: 15000 });
+        assert.deepEqual(await page.evaluate(() => [$("art").checked, $("density").checked]), [true, false]);
+        const ground = await page.evaluate(() => {
+          const [x, y, w, h] = extent;
+          let inside = 0, all = 0;
+          for (const { points: p } of match.tracks)
+            for (let i = 0; i < p.length; i += 60, all++)
+              if (p[i + 1] >= x && p[i + 1] <= x + w && p[i + 2] >= y && p[i + 2] <= y + h) inside++;
+          return inside / all;
+        });
+        assert(ground > 0.999, "Outside the map: " + ground);
+        // Every vehicle of the match has an icon, and every known role too.
+        await page.waitForFunction(() => match.tracks.every((a) => !a.vehicle || picture(classIcon(a.name), "#fff")));
+        assert(await page.evaluate(() => Object.keys(atlas.roles).every((k) => replayLanguages.en["kit." + k])));
+      }
       assert(await page.locator("#overview").isVisible());
       const sum = await page.evaluate(() => ({
         last: match.sides.map((s) => String(overview.final.scores[s])),
@@ -202,8 +236,9 @@ const { chromium } = require("playwright-core"),
       await page.locator("#fit").click();
       if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
         await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + ".png"});
-      await page.locator("#keyMoments .fight").first().click();
+      // Clicked and read in one step, because playback starts at once.
       assert(await page.evaluate(() => {
+        document.querySelector("#keyMoments .fight").click();
         const f = overview.fights[0];
         return playing && time >= f.start - 3000 && time < f.start && panX === f.x && panY === f.y;
       }));

@@ -29,7 +29,7 @@ SOFTWARE.
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="img-src data: blob:;default-src 'none';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';worker-src blob:;connect-src 'none';base-uri 'none';form-action 'none'"
+      content="img-src 'self' data: blob:;default-src 'none';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';worker-src blob:;connect-src 'none';base-uri 'none';form-action 'none'"
     />
     <title>Open Replay – Squad replay viewer</title>
     <meta name="description" content="Open Squad .replay files in the browser: 2D map, tickets, fights, FOBs and scoreboard. Files stay on your device." />
@@ -163,6 +163,7 @@ dd { margin: 0; text-align: right; font-family: var(--din); }
 #follow { position: absolute; bottom: 12px; right: 12px; max-width: 60%; background: var(--panel); display: flex; gap: 10px; }
 #follow::after { content: "×"; color: var(--soft); }
 #corner { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 8px; justify-items: start; pointer-events: none; max-height: calc(100% - 24px); }
+#legendPanel canvas { width: 20px; height: 20px; margin: 0 4px; }
 #corner details { pointer-events: auto; overflow: auto; min-height: 0; }
 #legendPanel { background: #23282bf0; border-radius: 8px; font-size: 13px; }
 summary { cursor: pointer; padding: 7px 12px; }
@@ -452,16 +453,16 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
           <details id="legendPanel">
             <summary data-i18n="legend.title"></summary>
             <ul>
-              <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M22 10L8 4l3 6-3 6z" fill="#56caff"/></svg><span data-i18n="legend.soldier"></span></li>
-              <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M4 6h15v3h5v2h-5v4H4z" fill="#ff9769"/><circle cx="21" cy="5" r="5" fill="#fff"/><path d="M21 2.4v5.2" stroke="#1b1f22" stroke-width="1.6"/></svg><span data-i18n="legend.vehicle"></span></li>
-              <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="15" cy="10" r="8.5" fill="none" stroke="#fff" stroke-width="1.3"/><ellipse cx="15" cy="10" rx="7" ry="3" fill="#56caff"/><path d="M2 9h7v2H2z" fill="#56caff"/></svg><span data-i18n="legend.air"></span></li>
+              <li><svg data-icon="map_player_new" viewBox="0 0 28 20" aria-hidden="true"><path d="M22 10L8 4l3 6-3 6z" fill="#56caff"/></svg><span data-i18n="legend.soldier"></span></li>
+              <li><svg data-icon="map_apc" viewBox="0 0 28 20" aria-hidden="true"><path d="M4 6h15v3h5v2h-5v4H4z" fill="#ff9769"/><circle cx="21" cy="5" r="5" fill="#fff"/><path d="M21 2.4v5.2" stroke="#1b1f22" stroke-width="1.6"/></svg><span data-i18n="legend.vehicle"></span></li>
+              <li><svg data-icon="map_transporthelo" viewBox="0 0 28 20" aria-hidden="true"><circle cx="15" cy="10" r="8.5" fill="none" stroke="#fff" stroke-width="1.3"/><ellipse cx="15" cy="10" rx="7" ry="3" fill="#56caff"/><path d="M2 9h7v2H2z" fill="#56caff"/></svg><span data-i18n="legend.air"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="7" fill="#a33035"/><path d="M14 6v8M10 10h8" stroke="#fff" stroke-width="2"/></svg><span data-i18n="legend.wounded"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M5 10l9-3 9 3-9 3z" fill="#ffce62"/></svg><span data-i18n="legend.shot"></span></li>
               <li id="legendZone"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="5.5" fill="none" stroke="#56caff" stroke-width="2"/><path d="M14 1.5a8.5 8.5 0 0 1 0 17" fill="none" stroke="#ff9769" stroke-width="1.8"/></svg><span data-i18n="legend.zone"></span></li>
               <li><i class="mark bleeding">FOB</i><span data-i18n="legend.fob"></span></li>
               <li><i class="mark closed">HAB</i><span data-i18n="legend.hab"></span></li>
               <li><i class="mark rally">RP 3</i><span data-i18n="legend.rally"></span></li>
-              <li><i class="mark crate" data-i18n="mark.ammo"></i><span data-i18n="legend.ammo"></span></li>
+              <li><i class="mark crate" data-icon="deployable_ammocrate" data-i18n="mark.ammo"></i><span data-i18n="legend.ammo"></span></li>
               <li><i class="mark crate" data-i18n="mark.other"></i><span data-i18n="legend.other"></span></li>
             </ul>
           </details>
@@ -3741,6 +3742,105 @@ function summarize(match) {
 }
 if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt, vehicleBlows });
 </script>
+    <script>// Generated. Which game icon a class uses, and which ground a minimap covers: file, x, y, width, height in cm.
+globalThis.replayAtlas = {
+  "maps": {
+    "AlBasrah": ["AlBasrah", -200000, -200000, 400000, 400000],
+    "Anvil": ["Anvil", -204000, -204000, 306000, 306000],
+    "BlackCoast": ["BlackCoast", -230000, -212747, 459998, 459998],
+    "Chora": ["Chora", -246400, -266400, 406390, 406400],
+    "Fallujah": ["Fallujah", -131500, -154500, 300500, 300500],
+    "FoolsRoad": ["FoolsRoad", -132577, -132577, 177382, 177382],
+    "GooseBay": ["GooseBay", -201658, -201675, 403181, 403178],
+    "Gorodok": ["Gorodok", -203199, -203200, 406400, 406400],
+    "Harju": ["Harju", -201600, -201600, 403200, 403200],
+    "Kamdesh": ["Kamdesh", -201600, -201600, 403200, 403200],
+    "Kohat": ["Kohat", -230000, -230000, 461700, 461700],
+    "Kokan": ["Kokan", -107635, -107567, 249649, 249580],
+    "Lashkar": ["Lashkar", -216700, -216700, 433400, 433400],
+    "Logar": ["Logar", -88145, -113239, 176123, 176160],
+    "Manicouagan": ["Manicouagan", -201658, -201675, 403181, 403178],
+    "Mestia": ["Mestia", -120000, -110000, 240000, 240000],
+    "Mutaha": ["Mutaha", -93500, -114000, 275500, 275500],
+    "Narva": ["Narva", -138971, -140207, 280000, 280000],
+    "OskilRiver": ["Oskil", -150000, -150000, 300000, 300000],
+    "Oskil": ["Oskil", -150000, -150000, 300000, 300000],
+    "PacificProvingGrounds": ["PacificProvingGrounds", -201600, -201600, 403200, 403200],
+    "Sanxian": ["Sanxian", -230000, -205000, 460000, 460000],
+    "Skorpo": ["Skorpo", -360150, -329300, 685000, 686908],
+    "Sumari": ["Sumari", -63974, -44728, 130008, 130025],
+    "Tallil": ["Tallil", -234000, -234000, 468000, 468000],
+    "Yehorivka": ["Yehorivka", -330197, -330200, 635000, 635000]
+  },
+  "roles": {
+    "SL": "T_role_squadleader",
+    "SLCrewman": "T_role_crewman_squadleader",
+    "SLPilot": "T_role_pilot_squadleader",
+    "Crewman": "T_role_crewman",
+    "Pilot": "T_role_pilot",
+    "Rifleman": "T_role_rifleman",
+    "AR": "T_role_automaticrifleman",
+    "MachineGunner": "T_role_machinegunner",
+    "Marksman": "T_role_designatedmarksman",
+    "Sniper": "T_role_sniper",
+    "Medic": "T_role_medic",
+    "Engineer": "T_role_engineer",
+    "Sapper": "T_role_sapper",
+    "Grenadier": "T_role_grenadier",
+    "LAT": "T_role_lightantitank",
+    "HAT": "T_role_heavyantitank",
+    "Scout": "T_role_scout",
+    "Raider": "T_role_raider",
+    "Recruit": "T_role_recruit"
+  },
+  "classes": {
+    "MapRallyPointTag": "SquadRallyPoint",
+    "T_map_helicopter_lightcas": "Loach_CAS",
+    "T_map_helicopter_scout": "Loach",
+    "T_map_mgs": "M1128",
+    "T_map_trackedapc_logistics": "ZSD05_Logi",
+    "deployable_AntiAirGun": "Emplaced_ZU23-2_Antiaircannon_Base ZU-23_Emplacement",
+    "deployable_GMG": "AGS17_Tripod C16_Tripod L134A1_Tripod Mk19_Tripod Mk19_USA_Bunker_Desert Mk19_USA_Bunker_Snow Mk19_USA_Bunker_Woodland Mk19_WPMC_Bunker_Desert Mk19_WPMC_Bunker_Snow Mk19_WPMC_Bunker_Woodland QLZ87_Bunker_PLA",
+    "deployable_HMG": "DShK Kord_AFU_Bunker Kord_GFI_Bunker Kord_RGF_Bunker Kord_RGF_DE_Bunker Kord_Tripod M2HB_TLF_Bunker_Desert M2HB_TLF_Bunker_Snow M2HB_TLF_Bunker_Woodland M2HB_Tripod_Ironsight M2HB_Tripod_Shielded M2_ADF_Bunker_Desert M2_ADF_Bunker_Snow M2_ADF_Bunker_Woodland M2_BAF_Bunker_Desert M2_BAF_Bunker_Snow M2_BAF_Bunker_Woodland M2_Bunker_Ironsight M2_Tripod M2_USA_Bunker_Desert M2_USA_Bunker_Snow M2_USA_Bunker_Woodland M2_WPMC_Bunker_Desert M2_WPMC_Bunker_Snow M2_WPMC_Bunker_Woodland QJZ89_Bunker_Desert_PLA QJZ89_Bunker_PLA QJZ89_Bunker_Winter_PLA",
+    "deployable_ammocrate": "Ammocrate GenericAmmocrate",
+    "deployable_anti_tank": "BGM71TOW_Tripod_USA EmplacedBGM71TOW_Tripod EmplacedKornet_Tripod EmplacedSPG9_Tripod EmplacedSPG9_TripodScope EmplacedStugna_Tripod Emplaced_F2_Milan_Tripod HJ-8ATGM_Tripod Kornet_Tripod_GFI Kornet_Tripod_Rus ObservationTower_ADF_Desert ObservationTower_ADF_Snow ObservationTower_ADF_Woodland ObservationTower_AFU_Woodland ObservationTower_Desert_PLA ObservationTower_GFI_Desert ObservationTower_IMF_Desert ObservationTower_IMF_Forest ObservationTower_IMF_Winter ObservationTower_PLA ObservationTower_RGF_Desert ObservationTower_RGF_Snow ObservationTower_RGF_Woodland ObservationTower_USA_Desert ObservationTower_USA_Snow ObservationTower_USA_Woodland ObservationTower_WPMC_Desert ObservationTower_WPMC_Snow ObservationTower_WPMC_Woodland ObservationTower_Winter_PLA SPG9_Tripod ZiS3_Base",
+    "deployable_fob": "BaseFobCreator FOBRadio_AFU FOBRadio_GFI FOBRadio_IMF FOBRadio_PLA FOBRadio_RGF FOBRadio_TLF FOBRadio_WPMC FOBRadio_Woodland FobRadio_INS ForwardBase",
+    "deployable_hab": "ADF_Hab_Desert ADF_Hab_Snow ADF_Hab_Woodland AFU_Hab_Woodland Deployable_Hab GFI_Hab IMF_hab MEI_Hab PLA_Hab RGF_Hab_Desert RGF_Hab_Snow RGF_Hab_Woodland US_Hab_Desert US_Hab_Forest US_Hab_Snow WPMC_Hab_Desert WPMC_Hab_Forest WPMC_Hab_Snow",
+    "deployable_helipad": "helicopter_repair_pad",
+    "deployable_mortars": "2b14podnosmortar_Baseplate 2b14podnosmortar_Deployable 81mmMortar_Baseplate EmplacedUB32_Tripod Emplaced_HellCannon_Base GenericDeployableMortarVehicle L16mortar_Baseplate L16mortar_Deployable M1937mortar_Baseplate M252mortar_Baseplate PP87Mortar_Baseplate m1937mortar_Deployable m252mortar_Deployable",
+    "deployable_repairstation": "Vehicle_Repair_RGF vehicle_repair",
+    "map_antiair": "BMP1_INS_ZU23 BMP1_MIL_ZU23 MTLB_ZU23_AFU MTLB_ZU23_INS MTLB_ZU23_MIL",
+    "map_apc": "ASLAV BTR80_INS BTR80_Militia BTR80_RUS BTR82A_RUS LAV6_Desert LAV6_Woodland LAV_RWS_C6 LAV_RWS_M2 M1126 PARS3_M2 PARS3_MG3 PARS3_MK19 WZ551B",
+    "map_attackhelo": "CH146_CAS CH146_Desert_CAS",
+    "map_boat": "RHIB_Transport",
+    "map_boat_logistics": "RHIB_Logistics",
+    "map_boat_openturret": "RHIB_AGS17 RHIB_DSHK RHIB_GFI_MG3 RHIB_PKM RHIB_QJY88 RHIB_QJZ89 RHIB_RUS_NSV RHIB_RUS_PKP RHIB_US_M134 RHIB_US_M2 RHIB_US_M240 RHIB_US_Mk19",
+    "map_handhelddrone": "FlyingDrone",
+    "map_ied": "Deployable_IED",
+    "map_ifv": "BTR4_AFU PARS3 WZ551A ZBL08 ZSL10_QJZ-89 ZSL10_QLZ-87",
+    "map_jeep": "Armored_Technical2Seater_Camo_AGS17 Armored_Technical2Seater_Camo_DSHK Armored_Technical2Seater_Camo_M2 Armored_Technical2Seater_Camo_SPG9 Armored_Technical2Seater_White_AGS17 Armored_Technical4Seater_Logi_Camo Armored_Technical4Seater_Transport_Camo CPV_M134 CPV_Transport CSK131_QJY88 CSK131_QJZ89 CSK131_QLZ87 CSK131_RWS Cobra2_M2 Cobra2_MG3 Kozak_2M1_AGS Kozak_2M1_Kord LPPV LUVW_C6 LUVW_M2 LynxATV_Rollcage_QJZ89 LynxATV_Rollcage_QLZ87 M1117 M1151 MATV PMV_Mag58 PMV_Mag58x3 PMV_RWS Safir_AGS-17 Safir_Kord Safir_MG3 TAPV Technical2Seater_AFU_Kornet Technical2Seater_Camo_AGS17 Technical2Seater_Camo_DSHK Technical2Seater_Camo_Kornet Technical2Seater_Camo_M2 Technical2Seater_Camo_SPG9 Technical2Seater_Generic Technical2Seater_M134_Black Technical2Seater_M134_Grey Technical2Seater_M134_Tan Technical2Seater_M2_Black Technical2Seater_M2_Grey Technical2Seater_M2_Tan Technical2Seater_Mortar_Black Technical2Seater_Mortar_Grey Technical2Seater_Mortar_Tan Technical2Seater_White_AGS17 Technical2Seater_White_BMP1 Technical2Seater_White_Dshk Technical2Seater_White_Kornet Technical2Seater_White_M2 Technical2Seater_White_Mortar Technical2Seater_White_SPG9 Technical4Seater_Generic Technical4Seater_Logi Technical4Seater_M134_Black Technical4Seater_M134_Grey Technical4Seater_M134_Tan Technical4Seater_Transport Technical_Dshk_INS Technical_SPG9_INS_Armoured Tigr",
+    "map_jeep_antiair": "Technical2Seater_Camo_ZU23 Technical2Seater_White_ZU23",
+    "map_jeep_antitank": "BRDM-2_GFI_Spandrel BRDM-2_Spandrel CSK131_HJ-8ATGM CSK131_HJ8ATGM_Desert MATV_TOW MATV_USMC_TOW Safir_Kornet",
+    "map_jeep_artillery": "Technical2Seater_Camo_UB32 Technical2Seater_White_UB32",
+    "map_jeep_logistics": "LUVW_Logi LynxATV_Logistic M-Gator_Logistics Safir",
+    "map_jeep_transport": "LUVW LynxATV M-Gator_Transport",
+    "map_jeep_turret": "BRDM-2 BRDM-2L1_AFU Cobra2_RWS_M2 Cobra2_RWS_MG3 MATV_CROWS MATV_USMC_CROWS Tigr_RWS",
+    "map_mine": "Deployable_CompB_Explosive Deployable_GenericExplosives Deployable_GenericMine_AT Deployable_M112_C4Explosive Deployable_M15Mine Deployable_SZ1_Explosives Deployable_SensitiveExplosives Deployable_TM62Mine Deployable_TNT_1lb_Explosive Deployable_TNT_600g_Explosive PLA_Deployable_TNT_Explosive_Timed",
+    "map_motorcycle": "Minsk_black Minsk_blue Minsk_green Quadbike_Desert Quadbike_Woodland minsk",
+    "map_tank": "2A6_Desert 2A6_Woodland AUS_M1A1 FV4034 M1A1_USMC M1A2 M60T Sprut T62 T64BM2 T72A_IMF T72B3 T72S_GFI T90A ZTZ99",
+    "map_trackedapc": "AAVP7A1 FV432_L37A2_RWS FV432_M2_RWS M113A3_CAF_TLAV MTLBM_6MA_GFI MTLBM_6MA_RUS",
+    "map_trackedifv": "ACV-15 BFV BMD1M BMD4M BMP1AM BMP1TS_AFU BMP1_AFU BMP1_GFI BMP1_INS BMP1_MIL BMP2 BMP2M BMP3M FV510 FV510UA M7A3_IFV MTLBM_6MB_MIL MTLBM_6MB_RUS ZBD04A ZBD05 ZSD05_Parent ZSD05_QJZ-89 ZTD05",
+    "map_trackedjeep": "ACV-15_M2 ACV-15_MG3 BTR-DG_Logistics BTR-D_AGS17 BTR-D_Kord BTR-D_PKM BTR-D_Transport BTR-ZD BTRMDM_PKT_RWS BTRMDM_Transport FV432 M1064A3_M121 M1064_M121_TLF M113A2T_Logistics_TLF M113A2T_M2_TLF M113A2T_MK19_TLF M113A3_CAF_C6 M113A3_CAF_M2 M113A3_Logistics M113A3_M2 M113A3_MK19 M113A3_MSV_WPMC M113A3_WPMC_M2 MTLB_AFU MTLB_INS MTLB_LOGI_AFU MTLB_LOGI_GFI MTLB_LOGI_IMF MTLB_LOGI_INS MTLB_LOGI_RUS MTLB_RGF MTLB_VMK_GFI MTLB_VMK_MIL MTLB_VMK_RUS ZSD89 ZSD89II",
+    "map_trackedrecon": "FV107",
+    "map_transporthelo": "CH146 CH178 MI8 MRH90 SA330 UH1H UH1Y UH60 Z8G Z8J Z9A",
+    "map_truck_antiair": "Ural_375_ZU23",
+    "map_truck_logistics": "Armored_Ural_375_Logi_MIL Aussie_Util_Truck_Logi Brit_Util_Truck_Logi CAF_Util_Desert_Logi CAF_Util_Woodland_Logi CTM131_Logistic Kamaz_5350_Logi Kraz_6322_Logi TLF_Util_Truck_Logi US_Util_Desert_Logi US_Util_Woodland_Logi Ural_375_Logi_INS Ural_375_Logi_MIL Ural_4320_logi WPMC_Util_Black_Logi",
+    "map_truck_transport": "Armored_Ural_375_MIL Aussie_Util_Truck BM21Grad_IMF BM21Grad_MEI Brit_Util_Truck CAF_Util_Desert CAF_Util_Woodland Kamaz_5350 Kraz_6322 TLF_Util_Truck US_Util_Desert US_Util_USMC_Desert US_Util_USMC_Woodland US_Util_Woodland Ural_375 Ural_4320 WPMC_Util_Black",
+    "map_truck_transport_armed": "CTM131",
+    "map_wheeledrecon": "LAV25 LAV2_Coyote"
+  }
+};
+</script>
     <script>"use strict";
 const $ = (id) => document.getElementById(id),
   map = $("map"),
@@ -4097,6 +4197,53 @@ function pose(a) {
   }
   return { x, y, yaw, i, a };
 }
+// Vehicles turn with their heading. A soldier is an arrow from afar and a role up close.
+function gameIcon(a, yaw, color) {
+  const angle = (yaw * Math.PI) / 180;
+  if (a.vehicle) {
+    const pic = picture(classIcon(a.name), color);
+    if (!pic) return false;
+    // The icons point up, a heading of 0 points right.
+    ctx.rotate(angle + Math.PI / 2);
+    stamp(pic, a.air ? 32 : 28);
+    return true;
+  }
+  const word = zoom > match.fit * 1.6 && kitWord(at(match.players[a.owner]?.kit)),
+    role = word && picture(atlas.roles[word], "#fff");
+  if (!role) {
+    const arrow = picture("map_player_new", color);
+    if (!arrow) return false;
+    ctx.rotate(angle + Math.PI / 4);
+    stamp(arrow, 18);
+    return true;
+  }
+  ctx.save();
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "#0b141b";
+  ctx.beginPath();
+  ctx.arc(0, 0, 11, 0.45, Math.PI * 2 - 0.45);
+  ctx.lineTo(17, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  stamp(role, 20);
+  return true;
+}
+function crewBadge(a, x, y) {
+  if (!a.vehicle || !crew.has(a.id)) return;
+  ctx.save();
+  ctx.font = "bold 10px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#102332";
+  ctx.beginPath();
+  ctx.arc(x + 12, y - 12, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffdb80";
+  ctx.fillText(crew.get(a.id).length, x + 12, y - 9);
+  ctx.restore();
+}
 function paint() {
   if (!match) return;
   visible = [];
@@ -4190,14 +4337,20 @@ function paint() {
     }
     if (a === camera) {
       ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.arc(0, 0, a.vehicle ? 19 : 18, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.rotate((yaw * Math.PI) / 180);
     const sides = a.vehicle
       ? new Set((crew.get(a.id) || []).map((r) => tracks.get(r.soldier)?.color))
       : null;
-    ctx.fillStyle = sides?.size === 1 ? [...sides][0] : a.color;
+    const color = sides?.size === 1 ? [...sides][0] : a.color;
+    if (gameIcon(a, yaw, color)) {
+      ctx.restore();
+      crewBadge(a, sx, sy);
+      continue;
+    }
+    ctx.rotate((yaw * Math.PI) / 180);
+    ctx.fillStyle = color;
     ctx.strokeStyle = "#0b141b";
     ctx.beginPath();
     if (a.air) {
@@ -4232,18 +4385,7 @@ function paint() {
       ctx.fillRect(-5, -3, 6, 6);
     }
     ctx.restore();
-    if (a.vehicle && crew.has(a.id)) {
-      ctx.save();
-      ctx.font = "bold 10px monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#102332";
-      ctx.beginPath();
-      ctx.arc(sx + 9, sy - 9, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffdb80";
-      ctx.fillText(crew.get(a.id).length, sx + 9, sy - 6);
-      ctx.restore();
-    }
+    crewBadge(a, sx, sy);
   }
   contactMarker();
   const scores = new Map();
@@ -4514,6 +4656,62 @@ function tagText(a) {
   const squad = match.squadNumbers[at(player.squad)];
   return (squad ? squad + " " : "") + kitName(kit);
 }
+// The game's own icons and minimaps are optional files next to the page. Without them
+// the player draws its own shapes and shows where people have been instead of a map.
+const atlas = globalThis.replayAtlas,
+  classNames = new Map(
+    Object.entries(atlas.classes).flatMap(([icon, names]) => names.split(" ").map((name) => [name, icon])),
+  ),
+  sources = new Map(),
+  tinted = new Map();
+// Camouflage and mod variants add words at the end, so drop them until a name is known.
+function classIcon(name) {
+  let key = name.replace(/^BP_|_C$/g, "");
+  while (key && !classNames.has(key)) key = key.slice(0, Math.max(0, key.lastIndexOf("_")));
+  return classNames.get(key);
+}
+// The white icon in one colour, its dark outline stays. Null while it is not loaded.
+function picture(name, color) {
+  if (!name) return null;
+  let source = sources.get(name);
+  if (!source) {
+    sources.set(name, (source = new Image()));
+    source.onload = () => {
+      legendIcons();
+      if (match) paint();
+    };
+    source.src = "assets/icons/" + name + ".webp";
+  }
+  if (!source.complete || !source.naturalWidth) return null;
+  const key = name + color;
+  if (!tinted.has(key)) {
+    const canvas = document.createElement("canvas"),
+      c = canvas.getContext("2d");
+    canvas.width = canvas.height = 64;
+    c.drawImage(source, 0, 0);
+    c.globalCompositeOperation = "multiply";
+    c.fillStyle = color;
+    c.fillRect(0, 0, 64, 64);
+    c.globalCompositeOperation = "destination-in";
+    c.drawImage(source, 0, 0);
+    tinted.set(key, canvas);
+  }
+  return tinted.get(key);
+}
+const stamp = (pic, size) => ctx.drawImage(pic, -size / 2, -size / 2, size, size);
+// The legend shows the same icons as the map.
+function legendIcons() {
+  for (const el of document.querySelectorAll("#legendPanel [data-icon]")) {
+    const pic = picture(el.dataset.icon, el.dataset.icon === "map_apc" ? colors[1] : colors[0]);
+    if (!pic) continue;
+    const copy = make("canvas");
+    copy.width = copy.height = 64;
+    copy.getContext("2d").drawImage(pic, 0, 0);
+    copy.setAttribute("aria-hidden", "true");
+    el.replaceWith(copy);
+  }
+}
+const kitWord = (kit) => kit?.split("_").find((word) => atlas.roles[word]);
 let terrain,
   extent,
   focusEvent,
@@ -4524,30 +4722,25 @@ function chooseMap() {
   focusEvent = null;
   showRoster = false;
   const code = match.layer.split("_")[0];
-  extent =
-    code === "Tallil"
-      ? [-234000, -234000, 468000]
-      : code === "Gorodok"
-        ? [-203199, -203200, 406400]
-        : null;
+  const [file, ...ground] = atlas.maps[code] || [];
+  extent = file ? ground : null;
   $("mapFile").hidden = !extent;
   // Objectives have map positions only in builds that bring them along.
   $("legendZone").hidden = !window.localZones?.[match.layer];
   $("art").disabled = true;
   $("density").checked = true;
   $("art").checked = false;
-  const url = window.localMaps?.[code];
-  if (url && extent) terrainLoad(url);
+  if (file) terrainLoad(window.localMaps?.[code] || "assets/maps/" + file + ".webp", true);
+  legendIcons();
 }
-async function terrainLoad(url) {
+async function terrainLoad(url, optional) {
   const session = match,
     im = new Image();
   im.src = url;
   try {
     await im.decode();
   } catch {
-    if (session === match)
-      notice("error.mapImage");
+    if (session === match && !optional) notice("error.mapImage");
     return;
   }
   if (session !== match) return;
@@ -4579,10 +4772,10 @@ $("picture").onchange = async (e) => {
 function ground() {
   const art = terrain && extent && $("art").checked;
   if (art) {
-    const [x, y, w] = extent;
+    const [x, y, w, h] = extent;
     ctx.save();
     ctx.globalAlpha = Number($("shade").value) / 100;
-    ctx.drawImage(terrain, X(x), Y(y), w * zoom, w * zoom);
+    ctx.drawImage(terrain, X(x), Y(y), w * zoom, h * zoom);
     ctx.restore();
   }
   if ($("density").checked && heat)
@@ -5018,7 +5211,15 @@ function drawObjects() {
     if (x < 0 || x > width || y < 0 || y > height) continue;
     if (small && zoom < match.fit * 1.4) continue;
     const color =
-      o.marker === "RP" ? "#9df4be" : small ? "#ffcd78" : "#f8fafc";
+        o.marker === "RP" ? "#9df4be" : small ? "#ffcd78" : "#f8fafc",
+      pic = small && picture(classIcon(o.name), structureColor(o) || color);
+    if (pic) {
+      ctx.save();
+      ctx.translate(x, y);
+      stamp(pic, 20);
+      ctx.restore();
+      continue;
+    }
     const closed = o.marker === "HAB" && habState(o, radioOf(o), time) !== "open",
       bleeding = o.marker === "FOB" && at(o.bleeding),
       number = o.marker === "RP" && zoom >= match.fit * 1.4 && match.squadNumbers[o.squad],

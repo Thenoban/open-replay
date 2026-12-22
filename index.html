@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="img-src data: blob:;default-src 'none';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';worker-src blob:;connect-src 'none';base-uri 'none';form-action 'none'"
+      content="img-src 'self' data: blob:;default-src 'none';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';worker-src blob:;connect-src 'none';base-uri 'none';form-action 'none'"
     />
     <title>Open Replay – Squad replay viewer</title>
     <meta name="description" content="Open Squad .replay files in the browser: 2D map, tickets, fights, FOBs and scoreboard. Files stay on your device." />
@@ -92,16 +92,16 @@
           <details id="legendPanel">
             <summary data-i18n="legend.title"></summary>
             <ul>
-              <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M22 10L8 4l3 6-3 6z" fill="#56caff"/></svg><span data-i18n="legend.soldier"></span></li>
-              <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M4 6h15v3h5v2h-5v4H4z" fill="#ff9769"/><circle cx="21" cy="5" r="5" fill="#fff"/><path d="M21 2.4v5.2" stroke="#1b1f22" stroke-width="1.6"/></svg><span data-i18n="legend.vehicle"></span></li>
-              <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="15" cy="10" r="8.5" fill="none" stroke="#fff" stroke-width="1.3"/><ellipse cx="15" cy="10" rx="7" ry="3" fill="#56caff"/><path d="M2 9h7v2H2z" fill="#56caff"/></svg><span data-i18n="legend.air"></span></li>
+              <li><svg data-icon="map_player_new" viewBox="0 0 28 20" aria-hidden="true"><path d="M22 10L8 4l3 6-3 6z" fill="#56caff"/></svg><span data-i18n="legend.soldier"></span></li>
+              <li><svg data-icon="map_apc" viewBox="0 0 28 20" aria-hidden="true"><path d="M4 6h15v3h5v2h-5v4H4z" fill="#ff9769"/><circle cx="21" cy="5" r="5" fill="#fff"/><path d="M21 2.4v5.2" stroke="#1b1f22" stroke-width="1.6"/></svg><span data-i18n="legend.vehicle"></span></li>
+              <li><svg data-icon="map_transporthelo" viewBox="0 0 28 20" aria-hidden="true"><circle cx="15" cy="10" r="8.5" fill="none" stroke="#fff" stroke-width="1.3"/><ellipse cx="15" cy="10" rx="7" ry="3" fill="#56caff"/><path d="M2 9h7v2H2z" fill="#56caff"/></svg><span data-i18n="legend.air"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="7" fill="#a33035"/><path d="M14 6v8M10 10h8" stroke="#fff" stroke-width="2"/></svg><span data-i18n="legend.wounded"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M5 10l9-3 9 3-9 3z" fill="#ffce62"/></svg><span data-i18n="legend.shot"></span></li>
               <li id="legendZone"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="5.5" fill="none" stroke="#56caff" stroke-width="2"/><path d="M14 1.5a8.5 8.5 0 0 1 0 17" fill="none" stroke="#ff9769" stroke-width="1.8"/></svg><span data-i18n="legend.zone"></span></li>
               <li><i class="mark bleeding">FOB</i><span data-i18n="legend.fob"></span></li>
               <li><i class="mark closed">HAB</i><span data-i18n="legend.hab"></span></li>
               <li><i class="mark rally">RP 3</i><span data-i18n="legend.rally"></span></li>
-              <li><i class="mark crate" data-i18n="mark.ammo"></i><span data-i18n="legend.ammo"></span></li>
+              <li><i class="mark crate" data-icon="deployable_ammocrate" data-i18n="mark.ammo"></i><span data-i18n="legend.ammo"></span></li>
               <li><i class="mark crate" data-i18n="mark.other"></i><span data-i18n="legend.other"></span></li>
             </ul>
           </details>
@@ -240,6 +240,7 @@
     <script src="i18n.js"></script>
     <script src="decoder.js"></script>
     <script src="summary.js"></script>
+    <script src="atlas.js"></script>
     <script src="player.js"></script>
   </body>
 </html>

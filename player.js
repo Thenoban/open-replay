@@ -354,6 +354,53 @@ function pose(a) {
   }
   return { x, y, yaw, i, a };
 }
+// Vehicles turn with their heading. A soldier is an arrow from afar and a role up close.
+function gameIcon(a, yaw, color) {
+  const angle = (yaw * Math.PI) / 180;
+  if (a.vehicle) {
+    const pic = picture(classIcon(a.name), color);
+    if (!pic) return false;
+    // The icons point up, a heading of 0 points right.
+    ctx.rotate(angle + Math.PI / 2);
+    stamp(pic, a.air ? 32 : 28);
+    return true;
+  }
+  const word = zoom > match.fit * 1.6 && kitWord(at(match.players[a.owner]?.kit)),
+    role = word && picture(atlas.roles[word], "#fff");
+  if (!role) {
+    const arrow = picture("map_player_new", color);
+    if (!arrow) return false;
+    ctx.rotate(angle + Math.PI / 4);
+    stamp(arrow, 18);
+    return true;
+  }
+  ctx.save();
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "#0b141b";
+  ctx.beginPath();
+  ctx.arc(0, 0, 11, 0.45, Math.PI * 2 - 0.45);
+  ctx.lineTo(17, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  stamp(role, 20);
+  return true;
+}
+function crewBadge(a, x, y) {
+  if (!a.vehicle || !crew.has(a.id)) return;
+  ctx.save();
+  ctx.font = "bold 10px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#102332";
+  ctx.beginPath();
+  ctx.arc(x + 12, y - 12, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffdb80";
+  ctx.fillText(crew.get(a.id).length, x + 12, y - 9);
+  ctx.restore();
+}
 function paint() {
   if (!match) return;
   visible = [];
@@ -447,14 +494,20 @@ function paint() {
     }
     if (a === camera) {
       ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.arc(0, 0, a.vehicle ? 19 : 18, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.rotate((yaw * Math.PI) / 180);
     const sides = a.vehicle
       ? new Set((crew.get(a.id) || []).map((r) => tracks.get(r.soldier)?.color))
       : null;
-    ctx.fillStyle = sides?.size === 1 ? [...sides][0] : a.color;
+    const color = sides?.size === 1 ? [...sides][0] : a.color;
+    if (gameIcon(a, yaw, color)) {
+      ctx.restore();
+      crewBadge(a, sx, sy);
+      continue;
+    }
+    ctx.rotate((yaw * Math.PI) / 180);
+    ctx.fillStyle = color;
     ctx.strokeStyle = "#0b141b";
     ctx.beginPath();
     if (a.air) {
@@ -489,18 +542,7 @@ function paint() {
       ctx.fillRect(-5, -3, 6, 6);
     }
     ctx.restore();
-    if (a.vehicle && crew.has(a.id)) {
-      ctx.save();
-      ctx.font = "bold 10px monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#102332";
-      ctx.beginPath();
-      ctx.arc(sx + 9, sy - 9, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffdb80";
-      ctx.fillText(crew.get(a.id).length, sx + 9, sy - 6);
-      ctx.restore();
-    }
+    crewBadge(a, sx, sy);
   }
   contactMarker();
   const scores = new Map();
@@ -771,6 +813,62 @@ function tagText(a) {
   const squad = match.squadNumbers[at(player.squad)];
   return (squad ? squad + " " : "") + kitName(kit);
 }
+// The game's own icons and minimaps are optional files next to the page. Without them
+// the player draws its own shapes and shows where people have been instead of a map.
+const atlas = globalThis.replayAtlas,
+  classNames = new Map(
+    Object.entries(atlas.classes).flatMap(([icon, names]) => names.split(" ").map((name) => [name, icon])),
+  ),
+  sources = new Map(),
+  tinted = new Map();
+// Camouflage and mod variants add words at the end, so drop them until a name is known.
+function classIcon(name) {
+  let key = name.replace(/^BP_|_C$/g, "");
+  while (key && !classNames.has(key)) key = key.slice(0, Math.max(0, key.lastIndexOf("_")));
+  return classNames.get(key);
+}
+// The white icon in one colour, its dark outline stays. Null while it is not loaded.
+function picture(name, color) {
+  if (!name) return null;
+  let source = sources.get(name);
+  if (!source) {
+    sources.set(name, (source = new Image()));
+    source.onload = () => {
+      legendIcons();
+      if (match) paint();
+    };
+    source.src = "assets/icons/" + name + ".webp";
+  }
+  if (!source.complete || !source.naturalWidth) return null;
+  const key = name + color;
+  if (!tinted.has(key)) {
+    const canvas = document.createElement("canvas"),
+      c = canvas.getContext("2d");
+    canvas.width = canvas.height = 64;
+    c.drawImage(source, 0, 0);
+    c.globalCompositeOperation = "multiply";
+    c.fillStyle = color;
+    c.fillRect(0, 0, 64, 64);
+    c.globalCompositeOperation = "destination-in";
+    c.drawImage(source, 0, 0);
+    tinted.set(key, canvas);
+  }
+  return tinted.get(key);
+}
+const stamp = (pic, size) => ctx.drawImage(pic, -size / 2, -size / 2, size, size);
+// The legend shows the same icons as the map.
+function legendIcons() {
+  for (const el of document.querySelectorAll("#legendPanel [data-icon]")) {
+    const pic = picture(el.dataset.icon, el.dataset.icon === "map_apc" ? colors[1] : colors[0]);
+    if (!pic) continue;
+    const copy = make("canvas");
+    copy.width = copy.height = 64;
+    copy.getContext("2d").drawImage(pic, 0, 0);
+    copy.setAttribute("aria-hidden", "true");
+    el.replaceWith(copy);
+  }
+}
+const kitWord = (kit) => kit?.split("_").find((word) => atlas.roles[word]);
 let terrain,
   extent,
   focusEvent,
@@ -781,30 +879,25 @@ function chooseMap() {
   focusEvent = null;
   showRoster = false;
   const code = match.layer.split("_")[0];
-  extent =
-    code === "Tallil"
-      ? [-234000, -234000, 468000]
-      : code === "Gorodok"
-        ? [-203199, -203200, 406400]
-        : null;
+  const [file, ...ground] = atlas.maps[code] || [];
+  extent = file ? ground : null;
   $("mapFile").hidden = !extent;
   // Objectives have map positions only in builds that bring them along.
   $("legendZone").hidden = !window.localZones?.[match.layer];
   $("art").disabled = true;
   $("density").checked = true;
   $("art").checked = false;
-  const url = window.localMaps?.[code];
-  if (url && extent) terrainLoad(url);
+  if (file) terrainLoad(window.localMaps?.[code] || "assets/maps/" + file + ".webp", true);
+  legendIcons();
 }
-async function terrainLoad(url) {
+async function terrainLoad(url, optional) {
   const session = match,
     im = new Image();
   im.src = url;
   try {
     await im.decode();
   } catch {
-    if (session === match)
-      notice("error.mapImage");
+    if (session === match && !optional) notice("error.mapImage");
     return;
   }
   if (session !== match) return;
@@ -836,10 +929,10 @@ $("picture").onchange = async (e) => {
 function ground() {
   const art = terrain && extent && $("art").checked;
   if (art) {
-    const [x, y, w] = extent;
+    const [x, y, w, h] = extent;
     ctx.save();
     ctx.globalAlpha = Number($("shade").value) / 100;
-    ctx.drawImage(terrain, X(x), Y(y), w * zoom, w * zoom);
+    ctx.drawImage(terrain, X(x), Y(y), w * zoom, h * zoom);
     ctx.restore();
   }
   if ($("density").checked && heat)
@@ -1275,7 +1368,15 @@ function drawObjects() {
     if (x < 0 || x > width || y < 0 || y > height) continue;
     if (small && zoom < match.fit * 1.4) continue;
     const color =
-      o.marker === "RP" ? "#9df4be" : small ? "#ffcd78" : "#f8fafc";
+        o.marker === "RP" ? "#9df4be" : small ? "#ffcd78" : "#f8fafc",
+      pic = small && picture(classIcon(o.name), structureColor(o) || color);
+    if (pic) {
+      ctx.save();
+      ctx.translate(x, y);
+      stamp(pic, 20);
+      ctx.restore();
+      continue;
+    }
     const closed = o.marker === "HAB" && habState(o, radioOf(o), time) !== "open",
       bleeding = o.marker === "FOB" && at(o.bleeding),
       number = o.marker === "RP" && zoom >= match.fit * 1.4 && match.squadNumbers[o.squad],
