@@ -228,6 +228,9 @@ Ekrana eklenmeyen bulgular:
 
 - **Başka sürümler:** Kayıt sürümü okunur. 10.6.0 ve 10.7.1 dışındakiler uyarıyla açılır. Böyle bir kayıtta okuma hatası çıkarsa ekran bunun sürümden olabileceğini söyler.
 - **Geç gelen şema:** Bir yapıyı yapı yapan `OwningFob` alanı, sınıfın şemasına ilk yapı konduktan sonra gelebilir. Bu yüzden adaylar açılışta tutulur, yapı olmayanlar en sonda elenir. Böylece Tallil 106 yerine 128, Yehorivka 102 yerine 128 yapı gösterir.
+- **Harita işaretleri:** Manga ve tim liderlerinin işaretleri oyunun `MapMarkerManagerComponent` listesinden gelir. Kayıt mangayı ve tim numarasını yazar, işareti koyan oyuncuyu yazmaz. `Option_` ve `GridHeader_Spotted_` işaretleri düşmanı gösterir: altı maçta HAB, FOB ve rally işaretlerinin 60 metre yakınında yapı bulunan 69'unun hepsinde yapı karşı tarafındır. 5 dakikadan eski işaretler soluk çizilir. `Director` işaretlerinin yönü doğrulanamadığı için ok çizilmez.
+- **Hedef yerleri:** `zones.js` oyunun harita dosyalarından üretilir. Oyunda olmayan mod katmanlarında hedefler haritada görünmez, listede görünür.
+- **Telsiz menzili:** Halka 150 metredir. Kayıtlardaki yapıların hiçbiri telsizinden daha uzakta değildir.
 - **Invasion hedefleri:** Bu modda hedefin parçası `SQCaptureZoneInvasion` adını ve kendi şemasını taşır. Al Basrah maçında iki noktanın alınışı, saldıran tarafın bilet artışından en çok bir saniye öncedir. Hiç değişmeyen hedefler kayıtta değer taşımaz, bu yüzden listelenmez.
 - **Açılıştaki ölçek:** Sıkıştırılmamış vektör üç double, yani 192 bittir. Bazı patlayıcılarda görülür.
 - **Araç parçaları:** Motor, palet, tekerlek, rotor ve mühimmatlık canı parçanın kendi kaydından gelir. Alan numarası sabit değildir, kayıttaki şemadan bulunur. Parça kaybının 300 ms yakınında aynı parçayı adıyla yazan bir isabet arandı: Tallil 293/313, el 1 71/76, el 2 62/68, Narva 373/424.

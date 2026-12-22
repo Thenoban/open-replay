@@ -317,9 +317,42 @@ const { chromium } = require("playwright-core"),
       await page.locator("#fit").click();
       assert(
         await page.evaluate(
-          () => !window.localMaps || zoneRows.every((z) => z.xy),
+          () => zoneRows.length && zoneRows.every((z) => z.xy),
         ),
       );
+      const wanted = await page.evaluate(() => [...new Set([...Object.values(markIcons), ...match.marks.map((m) => markLook(m).icon)].filter(Boolean))]);
+      for (const name of wanted) assert(require("node:fs").existsSync(path.join(__dirname, "assets/icons", name + ".webp")), "Missing icon " + name);
+      // Each kind of mark follows its own switch, and the radio range has one too.
+      const drawn = await page.evaluate(() => {
+        const before = time, out = {}, pixels = () => {
+          // The page may not read its canvas back from a file, so count what it draws.
+          let n = 0;
+          for (const f of ["fill", "stroke", "drawImage"]) ctx[f] = function (...a) { n++; return CanvasRenderingContext2D.prototype[f].apply(this, a); };
+          paint();
+          for (const f of ["fill", "stroke", "drawImage"]) delete ctx[f];
+          return n;
+        };
+        const busy = [0.3, 0.5, 0.7].map((f) => f * match.duration)
+          .sort((a, b) => match.marks.filter((m) => m.start <= b && b < m.end).length - match.marks.filter((m) => m.start <= a && a < m.end).length)[0];
+        time = busy;
+        playing = false;
+        zoom = match.fit * 2;
+        panX = panY = 0;
+        const now = match.marks.filter((m) => m.start <= time && time < m.end);
+        [panX, panY] = [now[0].x, now[0].y];
+        paint();
+        for (const id of ["marksLead", "marksTeam", "marksFoe", "reach"]) {
+          const all = pixels();
+          $(id).click();
+          out[id] = all !== pixels() || (id === "reach" ? !overview.bases.some((b) => b.radio.start <= time && time < b.radio.end && Math.abs(X(b.radio.x) - width / 2) < width / 2 && Math.abs(Y(b.radio.y) - height / 2) < height / 2) : !now.some((m) => markLook(m).layer === id && Math.abs(X(m.x) - width / 2) < width / 2 - 30 && Math.abs(Y(m.y) - height / 2) < height / 2 - 30));
+          $(id).click();
+          out[id] &&= all === pixels();
+        }
+        time = before;
+        $("fit").click();
+        return out;
+      });
+      assert.deepEqual(drawn, { marksLead: true, marksTeam: true, marksFoe: true, reach: true });
       await page.locator("#advanced summary").click();
       await page.locator("#projectiles input").check();
       await page.locator("#projectiles select").selectOption({index: 1});

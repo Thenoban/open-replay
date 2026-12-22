@@ -434,8 +434,10 @@ function paint() {
   ctx.clearRect(0, 0, width, height);
   ground();
   flightPanel(camera);
+  reachFrame();
   drawObjects();
   zoneFrame();
+  markFrame();
   overviewFrame();
   fireFrame();
   effects();
@@ -896,8 +898,8 @@ function chooseMap() {
   const [file, ...ground] = (Object.hasOwn(atlas.maps, code) && atlas.maps[code]) || [];
   extent = file ? ground : null;
   $("mapFile").hidden = !extent;
-  // Objectives have map positions only in builds that bring them along.
-  $("legendZone").hidden = !window.localZones?.[match.layer];
+  // Mod layers can lack objective positions.
+  $("legendZone").hidden = !Object.hasOwn(replayZones, match.layer);
   $("art").disabled = true;
   $("density").checked = true;
   $("art").checked = false;
@@ -1510,7 +1512,7 @@ $("names").onchange = () => {
   nameMachines();
   paint();
 };
-for (const key of ["art", "fire", "impacts", "tags", "loose"]) $(key).onchange = paint;
+for (const key of ["art", "fire", "impacts", "tags", "loose", "reach", "marksLead", "marksTeam", "marksFoe"]) $(key).onchange = paint;
 $("wide").onclick = () => {
   document.body.classList.toggle("wide");
   resize();
@@ -1586,6 +1588,102 @@ function focusUnit(a) {
   focusEvent = null;
   zoom = Math.max(zoom, match.fit * 4);
   paint();
+}
+// How far from its radio a squad can build, in cm.
+const BUILD_REACH = 15000;
+function reachFrame() {
+  if (!$("reach").checked) return;
+  ctx.save();
+  ctx.setLineDash([6, 5]);
+  for (const { radio } of overview.bases) {
+    if (time < radio.start || !ongoing(radio)) continue;
+    ctx.strokeStyle = structureColor(radio) || "#c6d4da";
+    ctx.fillStyle = ctx.strokeStyle + "18";
+    ctx.beginPath();
+    ctx.arc(X(radio.x), Y(radio.y), BUILD_REACH * zoom, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function outlined(text, x, y, color) {
+  ctx.font = "bold 11px sans-serif";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#07191be6";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+// Marks that squad and fireteam leaders set. The recording names squad and fireteam, not the player.
+const markIcons = {
+  FOB: "deployable_fob", HAB: "deployable_hab", Rally: "MapRallyPointTag", Tank: "map_tank", WheelIFV: "map_ifv", TrackIFV: "map_trackedifv",
+  WheelAPC: "map_apc", TrackAPC: "map_trackedapc", Jeep: "map_jeep", TransJeep: "map_jeep_transport", ATJeep: "map_jeep_antitank",
+  Truck: "map_truck_transport", LogiTruck: "map_truck_logistics", AAA: "map_antiair", Boat: "map_boat", Mortar: "deployable_mortars",
+  HMG: "deployable_HMG", MG: "T_role_machinegunner", HAT: "T_role_heavyantitank", AT: "T_role_heavyantitank", LAT: "T_role_lightantitank",
+  Marksman: "T_role_designatedmarksman", Infantry: "T_role_rifleman", HeavyVehicles: "map_tank", LightVehicles: "map_jeep",
+  Mine: "map_mine", Helicopters: "map_transporthelo", Boats: "map_boat",
+};
+const supportIcons = { FOB: "fobrequest", Ammo: "resupply_ammo", Construction: "resupply_construction", Firemission: "firemission", Reinforcement: "reinforcement" };
+const markWords = new Set("Move Attack Defend Observe Build Infantry HeavyVehicles LightVehicles Helicopters Boats Mine Ammo Construction Firemission Reinforcement".split(" "));
+function markLook(m) {
+  if (m.look) return m.look;
+  const [, group, rest] = m.kind.match(/^(Action|GridHeader_Spotted|Option|Support)_(.+)$/) || [, "", m.kind],
+    foe = group === "GridHeader_Spotted" || group === "Option" || m.kind === "EnemyDirector",
+    lead = m.fireteam == null,
+    word = rest.replace(/(SL|FT|Ping)$/, "");
+  let icon;
+  if (group === "Action") icon = "map_commandmarker_" + (lead ? "squad_" : "") + word.toLowerCase();
+  else if (group === "Support") icon = Object.hasOwn(supportIcons, word) && "map_commandmarker_" + supportIcons[word];
+  else if (foe) icon = Object.hasOwn(markIcons, word) && markIcons[word];
+  return (m.look = { foe, lead, icon, word, layer: foe ? "marksFoe" : lead ? "marksLead" : "marksTeam", plain: !group && !foe });
+}
+const markWord = ({ word, plain }) => (markWords.has(word) ? say("sign." + word) : plain || /Director/.test(word) ? "" : word);
+function markFrame() {
+  const on = { marksLead: $("marksLead").checked, marksTeam: $("marksTeam").checked, marksFoe: $("marksFoe").checked },
+    close = zoom / match.fit;
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (const m of match.marks) {
+    if (time < m.start || time >= m.end) continue;
+    const look = markLook(m);
+    // Seen from afar only the orders of squad leaders and spotted enemies stay.
+    if (!on[look.layer] || (close < 1.4 && (look.plain || look.layer === "marksTeam"))) continue;
+    const x = X(m.x),
+      y = Y(m.y);
+    if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
+    const color = teamColor(m.team),
+      size = (look.plain ? 7 : look.foe ? 18 : look.lead ? 24 : 18) * (close < 1.4 ? 0.7 : 1),
+      pic = look.icon && picture(look.icon, look.foe ? "#ffd84a" : color);
+    ctx.save();
+    // A mark that has stood for minutes is probably out of date.
+    ctx.globalAlpha = time - m.start > 300000 ? 0.45 : 0.95;
+    ctx.translate(x, y);
+    ctx.lineWidth = 1.5;
+    if (look.foe || !pic) {
+      const r = size * (look.foe ? 0.75 : 0.5);
+      ctx.beginPath();
+      if (look.foe) {
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+      } else ctx.arc(0, 0, r, 0, 2 * Math.PI);
+      ctx.fillStyle = look.foe ? (pic ? "#07191bd9" : "#ffd84a") : color;
+      ctx.strokeStyle = look.foe ? color : "#07191b";
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (pic) stamp(pic, look.foe ? size * 0.9 : size);
+    if ($("tags").checked && close >= (look.plain ? 6 : 3)) {
+      const word = close >= 6 ? markWord(look) : "",
+        who = m.number + (m.fireteam ? " " + say("mark.team", { n: m.fireteam }) : "");
+      outlined(who + (word ? " " + word : ""), size / 2 + 4, 0, color);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
 }
 function drawObjects() {
   if (!$("objects").checked) return;
@@ -2031,7 +2129,7 @@ function objectiveCards(box) {
     a.name.localeCompare(b.name),
   )) {
     const id = zone.name.split("_UAID_")[0];
-    const xy = window.localZones?.[match.layer]?.[id];
+    const xy = zoneSpot(zone);
     const label = zoneLabel(zone);
     const card = document.createElement("section"),
       head = document.createElement("b"),
@@ -2073,6 +2171,10 @@ function objectiveCards(box) {
     box.append(card);
     zoneRows.push({ zone, status, fill, xy, id });
   }
+}
+function zoneSpot({ name }) {
+  const spots = Object.hasOwn(replayZones, match.layer) ? replayZones[match.layer] : {};
+  return [name, name.split("_UAID_")[0]].filter((n) => Object.hasOwn(spots, n)).map((n) => spots[n])[0];
 }
 function zoneLabel(zone) {
   const plain = (z) => z.name.split("_UAID_")[0].replace(/_\d+$/, ""),
@@ -2137,6 +2239,7 @@ function zoneFrame() {
     ctx.fillStyle = color;
     ctx.textAlign = "center";
     ctx.fillText(id.split("-")[0], 0, 4);
+    if ($("tags").checked && zoom >= match.fit * 1.8) outlined(zoneLabel(z).split(" · ").at(-1), 0, 30, "#fff");
     ctx.restore();
   }
 }
@@ -2607,7 +2710,7 @@ function showMoment(m) {
     playing = false;
     return showBase(m.base.radio, m.ms - 2000);
   }
-  const xy = window.localZones?.[match.layer]?.[m.zone.name.split("_UAID_")[0]];
+  const xy = zoneSpot(m.zone);
   playing = false;
   if (xy) {
     [panX, panY] = xy;

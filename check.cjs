@@ -288,7 +288,7 @@ for (const path of process.argv.slice(2)) {
   {
     assert.equal(new Set(r.objects.map((o) => o.id)).size, r.objects.length);
     assert(r.objects.every((o) => Math.abs(o.x) < 400000 && Math.abs(o.y) < 400000));
-    const expectedObjects = { 2372649: 128, 694746: 62, 759873: 68, 1780376: 133, 356597: 38, 2906438: 128, 3198377: 564 };
+    const expectedObjects = { 2372649: 144, 694746: 64, 759873: 78, 1780376: 155, 356597: 38, 2906438: 148, 3198377: 566 };
     if (expectedObjects[r.packets]) assert.equal(r.objects.length, expectedObjects[r.packets]);
   }
   const count = (type, test = () => true) => r.events.filter((e) => e[2] === type && test(e[4])).length;
@@ -430,7 +430,7 @@ for (const path of process.argv.slice(2)) {
   // scale of their own, and a winner without a ticket count.
   if (r.packets === 3198377) {
     const kind = (m) => r.objects.filter((o) => o.marker === m).length;
-    assert.deepEqual(["FOB", "HAB", "RP", "AM", "YP"].map(kind), [6, 7, 18, 26, 507]);
+    assert.deepEqual(["FOB", "HAB", "RP", "AM", "YP"].map(kind), [6, 7, 18, 26, 509]);
     assert(r.objects.some((o) => o.name === "BP_FobRadio_INS_C" && o.marker === "FOB"));
     assert.deepEqual(sum.final, { ms: 3288802, scores: { INS: 552, USA: 0 }, winner: "INS" });
     assert.equal(r.outcome.tickets, undefined);
@@ -447,6 +447,46 @@ for (const path of process.argv.slice(2)) {
     for (const key of ["kills", "revives"]) assert.equal(everyone(key), byTeam(key));
     assert.deepEqual([everyone("kills"), everyone("wounds"), byTeam("wounds")], [424, 549, 551]);
   }
+  // Marks of squad and fireteam leaders. What enemy marks mean is tested against where the
+  // enemy really was: whatever stands within 60 m of such a mark belongs to the other side.
+  {
+    const expectedMarks = { 356597: 167, 694746: 1081, 759873: 1073, 1780376: 1148, 2372649: 1752, 2906438: 1900, 3198377: 1492 };
+    if (expectedMarks[r.packets]) assert.equal(r.marks.length, expectedMarks[r.packets]);
+    assert.equal(r.markErrors.invalid, 0);
+    for (const m of r.marks) {
+      assert(m.start <= m.end && m.end <= r.duration && Math.abs(m.x) < 400000 && Math.abs(m.y) < 400000);
+      assert(r.squads[m.squad] && r.teamIds[m.squad] === m.team && r.squadNumbers[m.squad] === m.number);
+    }
+    const numbers = {};
+    for (const a of r.tracks) {
+      const squads = r.players[a.owner || a.bindings?.[1]]?.squad || [];
+      if (a.side) for (let i = 1; i < squads.length; i += 2) if (r.teamIds[squads[i]]) {
+        const row = (numbers[a.side] ??= {});
+        row[r.teamIds[squads[i]]] = (row[r.teamIds[squads[i]]] || 0) + 1;
+      }
+    }
+    const teamOf = (side) => +Object.entries(numbers[side] || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+    let foe = 0, own = 0;
+    for (const m of r.marks) {
+      const marker = { Option_FOB: "FOB", Option_HAB: "HAB", Option_Rally: "RP" }[m.kind];
+      const near = r.objects.filter((o) => marker === o.marker && o.side && o.start <= m.start && o.end >= m.start)
+        .sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
+      if (near && Math.hypot(near.x - m.x, near.y - m.y) <= 6000) teamOf(near.side) === m.team ? own++ : foe++;
+    }
+    assert.equal(own, 0);
+    const expectedFoes = { 694746: 9, 759873: 6, 1780376: 19, 2372649: 7, 2906438: 17, 3198377: 11 };
+    if (expectedFoes[r.packets]) assert.equal(foe, expectedFoes[r.packets]);
+  }
+  // Every zone of a known layer has a place on the map.
+  {
+    require("./zones.js");
+    const spots = globalThis.replayZones[r.layer];
+    if (r.objectives.length) assert(spots, r.layer);
+    for (const z of r.objectives) assert(spots[z.name] || spots[z.name.split("_UAID_")[0]], z.name);
+  }
+  // No structure stands further from its radio than the drawn build range.
+  for (const base of sum.bases)
+    for (const o of base.parts) assert(Math.hypot(o.x - base.radio.x, o.y - base.radio.y) <= 15000, o.name);
   // Thrown items start at the hand of the soldier the recording names, blasts match the
   // damage they did, and every squad has its founder and at most nine members.
   {
@@ -484,9 +524,9 @@ for (const path of process.argv.slice(2)) {
         squads.length, squads.filter((s) => s[1].founder).length, r.commanders.length], expectedAir[r.packets]);
   }
   const expectedV11 = {
-    2372649: [10, 3, 3, 65, { open: 102 }, 534, 445],
-    694746: [3, 1, 0, 8, { open: 30 }, 164, 148],
-    759873: [4, 3, 0, 5, { open: 87 }, 130, 119],
+    2372649: [10, 3, 3, 81, { open: 102 }, 534, 445],
+    694746: [3, 1, 0, 10, { open: 30 }, 164, 148],
+    759873: [4, 3, 0, 15, { open: 87 }, 130, 119],
   };
   if (expectedV11[r.packets])
     assert.deepEqual([sum.bases.length, sum.bases.filter((b) => b.lost).length,

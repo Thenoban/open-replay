@@ -102,6 +102,10 @@
               <li><svg data-icon="map_handhelddrone" viewBox="0 0 28 20" aria-hidden="true"><path d="M7 4l14 12M21 4L7 16" stroke="#56caff" stroke-width="2"/></svg><span data-i18n="legend.drone"></span></li>
               <li><svg data-icon="map_uav" viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="8" fill="none" stroke="#56caff" stroke-dasharray="3 3"/><circle cx="21" cy="6" r="2.5" fill="#56caff"/></svg><span data-i18n="legend.uav"></span></li>
               <li id="legendZone"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="5.5" fill="none" stroke="#56caff" stroke-width="2"/><path d="M14 1.5a8.5 8.5 0 0 1 0 17" fill="none" stroke="#ff9769" stroke-width="1.8"/></svg><span data-i18n="legend.zone"></span></li>
+              <li><svg data-icon="map_commandmarker_squad_move" viewBox="0 0 28 20" aria-hidden="true"><path d="M14 17l-7-8h4V3h6v6h4z" fill="#56caff"/></svg><span data-i18n="legend.markLead"></span></li>
+              <li><svg data-icon="map_commandmarker_move" viewBox="0 0 28 20" aria-hidden="true"><path d="M14 15l-5-6h3V5h4v4h3z" fill="#56caff"/></svg><span data-i18n="legend.markTeam"></span></li>
+              <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M14 2l8 8-8 8-8-8z" fill="#ffd84a" stroke="#56caff" stroke-width="2"/></svg><span data-i18n="legend.markFoe"></span></li>
+              <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="8" fill="#56caff20" stroke="#56caff" stroke-dasharray="3 2"/></svg><span data-i18n="legend.reach"></span></li>
               <li><i class="mark bleeding">FOB</i><span data-i18n="legend.fob"></span></li>
               <li><i class="mark closed">HAB</i><span data-i18n="legend.hab"></span></li>
               <li><i class="mark rally">RP 3</i><span data-i18n="legend.rally"></span></li>
@@ -226,6 +230,10 @@
             <label><input id="names" type="checkbox" /> <span data-i18n="layers.names"></span></label>
             <label><input id="tags" type="checkbox" checked /> <span data-i18n="layers.tags"></span></label>
             <label><input id="objects" type="checkbox" checked /> <span data-i18n="layers.objects"></span></label>
+            <label><input id="reach" type="checkbox" checked /> <span data-i18n="layers.reach"></span></label>
+            <label><input id="marksLead" type="checkbox" checked /> <span data-i18n="layers.marksLead"></span></label>
+            <label><input id="marksTeam" type="checkbox" checked /> <span data-i18n="layers.marksTeam"></span></label>
+            <label><input id="marksFoe" type="checkbox" checked /> <span data-i18n="layers.marksFoe"></span></label>
             <label><input id="trails" type="checkbox" checked /> <span data-i18n="layers.trails"></span></label>
             <label data-i18n-title="layers.fireTitle"><input id="fire" type="checkbox" checked /> <span data-i18n="layers.fire"></span></label>
             <label><input id="loose" type="checkbox" checked /> <span data-i18n="layers.loose"></span></label>
@@ -248,6 +256,7 @@
     <script src="decoder.js"></script>
     <script src="summary.js"></script>
     <script src="atlas.js"></script>
+    <script src="zones.js"></script>
     <script src="player.js"></script>
   </body>
 </html>

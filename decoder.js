@@ -450,6 +450,96 @@ function decodeReplay(buffer, progress = () => {}) {
     scoreErrors.rows++;
     if (named) history(a, "tally", row);
   }
+  // Marks that squad and fireteam leaders set on the map. The game keeps one list for both
+  // teams. A mark never changes, it is added and later removed by its number in the list.
+  const marks = [],
+    openMarks = new Map(),
+    markErrors = { invalid: 0 };
+  function vectorField(q) {
+    const w = q.read(6);
+    check(w > 0 && w <= 31);
+    q.read(1);
+    const sign = 2 ** (w - 1);
+    return [0, 1, 2].map(() => (q.read(w) ^ sign) - sign);
+  }
+  function markList(b, stop) {
+    const cache = schemas.get("SQMapMarkerManagerComponent_ClassNetCache"),
+      schema = schemas.get("SQMapMarkerManagerComponent"),
+      max = Math.max(cacheSizes.get("SQMapMarkerManagerComponent_ClassNetCache") || 0, 2);
+    if (!cache || !schema) return;
+    while (b.pos < stop) {
+      let field = 0;
+      for (let m = 1; field + m < max; m *= 2) if (b.read(1)) field |= m;
+      const size = b.pk(),
+        end = b.pos + size;
+      check(end <= stop);
+      if (cache.get(field + 1) === "MarkerArray") {
+        const q = new Bits(b.data, b.pos, end),
+          gone = [],
+          fresh = [];
+        q.skip(65); // delta flag and two list versions
+        const removed = q.read(32),
+          added = q.read(32);
+        check(removed <= 2000 && added <= 2000 && marks.length + added <= 100000);
+        for (let i = 0; i < removed; i++) gone.push(q.read(32));
+        for (let i = 0; i < added; i++) {
+          const mark = { key: q.read(32), start: ms };
+          for (let h; (h = q.pk()); ) {
+            const n = q.pk(),
+              next = q.pos + n,
+              label = schema.get(h);
+            check(next <= end);
+            const f = new Bits(q.data, q.pos, next);
+            if (label === "SquadId" && n === 32) mark.number = f.read(32) | 0;
+            if (label === "TeamId" && n <= 8) mark.team = f.read(n);
+            if (label === "FireTeamId" && n === 32) mark.fireteam = f.read(32) | 0;
+            if (label === "LocationVector") [mark.x, mark.y, mark.z] = vectorField(f);
+            if (label === "DistanceRotationVector") {
+              const v = vectorField(f);
+              if (v.some(Boolean)) mark.aim = v;
+            }
+            if (label === "MapMarkerDataAsset") mark.asset = f.pk();
+            q.pos = next;
+          }
+          fresh.push(mark);
+        }
+        check(q.pos === end);
+        for (const key of gone) {
+          const mark = openMarks.get(key);
+          if (mark) mark.end = ms;
+          openMarks.delete(key);
+        }
+        for (const mark of fresh) {
+          const old = openMarks.get(mark.key);
+          if (old) old.end = ms;
+          openMarks.set(mark.key, mark);
+          if (mark.team) marks.push(mark);
+        }
+      }
+      b.pos = end;
+    }
+  }
+  function markBlocks(stream) {
+    const b = new Bits(stream.data, stream.pos, stream.end);
+    while (b.pos + 2 <= b.end) {
+      const rep = b.read(1);
+      let sub = 0;
+      if (!b.read(1)) {
+        sub = b.pk();
+        if (!sub) return;
+        if (!b.read(1)) {
+          if (b.read(1)) return;
+          b.pk();
+          if (!b.read(1)) b.pk();
+        }
+      }
+      const length = b.pk(),
+        stop = b.pos + length;
+      check(stop <= b.end);
+      if (!rep && length && names.get(sub) === "MapMarkerManagerComponent") markList(b, stop);
+      b.pos = stop;
+    }
+  }
   function scoreboard(a, bunch) {
     const q = new Bits(bunch.data, bunch.pos, bunch.end);
     if (q.end - q.pos < 2) return;
@@ -939,7 +1029,7 @@ function decodeReplay(buffer, progress = () => {}) {
     const schema = schemas.get(name);
     if (!schema) return false;
     if (buildables.get(name)?.size !== schema.size)
-      buildables.set(name, { size: schema.size, yes: [...schema.values()].includes("OwningFob") });
+      buildables.set(name, { size: schema.size, yes: [...schema.values()].some((v) => v === "OwningFob" || v === "bPlaced") });
     return buildables.get(name).yes;
   }
   function packet(length) {
@@ -1073,6 +1163,12 @@ function decodeReplay(buffer, progress = () => {}) {
       }
     }
     if (a?.name === "SQPlayerState") scoreboard(a, b);
+    if (a && /GameState/.test(a.name))
+      try {
+        markBlocks(b);
+      } catch {
+        markErrors.invalid++;
+      }
     if (a && !a.static) { fire(a, b); properties(a, b); }
   }
   let last = 0;
@@ -1558,6 +1654,17 @@ function decodeReplay(buffer, progress = () => {}) {
     teamIds: Object.fromEntries(teamIds),
     squadNumbers: Object.fromEntries(squadNumbers),
     objectiveErrors,
+    markErrors,
+    marks: marks.flatMap((mark) => {
+      const { key, asset, number, team, fireteam, end = duration, ...rest } = mark,
+        kind = names.get(asset)?.replace(/^BP_MapMarker_/, "");
+      if (!kind || mark.x === undefined) return [];
+      const squad = [...squadNumbers].find(([id, n]) => {
+        const a = actors.get(id);
+        return n === number && teamIds.get(id) === team && a && (a.since ?? a.start) <= mark.start + 2000 && a.end >= mark.start - 2000;
+      })?.[0];
+      return [{ kind, ...rest, end, team, number, squad, fireteam: fireteam >= 0 ? fireteam : null }];
+    }),
     objectives: [...objectives.values()],
     shots, contacts, incompleteEffects, fireErrors,
     skippedHitInfo,
