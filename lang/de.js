@@ -330,6 +330,7 @@
   "legend.markLead": "Markierung oder Punkt des Truppführers, Truppnummer",
   "legend.markTeam": "Markierung des Feuerteams, Trupp und Team",
   "legend.markFoe": "Feindmarkierung, Rand zeigt die setzende Seite",
+  "legend.arrow": "Richtungspfeil, gelb für den Feind",
   "legend.reach": "Baureichweite des Funkgeräts, 150 m",
   "mark.team": "Team {n}",
   "sign.Move": "Bewegen",

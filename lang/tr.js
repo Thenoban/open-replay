@@ -330,6 +330,7 @@
   "legend.markLead": "Manga lideri işareti ya da noktası, manga numarası",
   "legend.markTeam": "Tim lideri işareti, manga ve tim numarası",
   "legend.markFoe": "Düşman işareti, kenarı koyan taraf",
+  "legend.arrow": "Yön oku, sarıysa düşman yönü",
   "legend.reach": "Telsizden inşa menzili, 150 m",
   "mark.team": "Tim {n}",
   "sign.Move": "Git",

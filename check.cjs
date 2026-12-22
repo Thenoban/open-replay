@@ -474,6 +474,10 @@ for (const path of process.argv.slice(2)) {
       if (near && Math.hypot(near.x - m.x, near.y - m.y) <= 6000) teamOf(near.side) === m.team ? own++ : foe++;
     }
     assert.equal(own, 0);
+    // Direction arrows run from 50 to 500 m and lie flat.
+    const arrows = r.marks.filter((m) => m.aim), expectedArrows = { 694746: 2, 759873: 6, 1780376: 9, 2372649: 10, 2906438: 29, 3198377: 7 };
+    if (expectedArrows[r.packets]) assert.equal(arrows.length, expectedArrows[r.packets]);
+    for (const m of arrows) assert(/Director$|^CO_Orderline$/.test(m.kind) && m.aim[0] >= 5000 && m.aim[0] <= 50000 && Math.abs(m.aim[1]) <= 180 && !m.aim[2]);
     const expectedFoes = { 694746: 9, 759873: 6, 1780376: 19, 2372649: 7, 2906438: 17, 3198377: 11 };
     if (expectedFoes[r.packets]) assert.equal(foe, expectedFoes[r.packets]);
   }

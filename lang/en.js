@@ -330,6 +330,7 @@
   "legend.markLead": "Squad leader mark or dot, squad number",
   "legend.markTeam": "Fireteam leader mark, squad and team number",
   "legend.markFoe": "Enemy mark, edge shows who set it",
+  "legend.arrow": "Direction arrow, yellow for the enemy",
   "legend.reach": "Build range of a radio, 150 m",
   "mark.team": "Team {n}",
   "sign.Move": "Move",

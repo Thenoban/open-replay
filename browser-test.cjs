@@ -320,6 +320,7 @@ const { chromium } = require("playwright-core"),
           () => zoneRows.length && zoneRows.every((z) => z.xy),
         ),
       );
+      assert.deepEqual(await page.evaluate(() => [markTip({ x: 10, y: 20, aim: [100, 90, 0] }).map(Math.round), markTip({ x: 0, y: 0 })]), [[10, 120], null]);
       const wanted = await page.evaluate(() => [...new Set([...Object.values(markIcons), ...match.marks.map((m) => markLook(m).icon)].filter(Boolean))]);
       for (const name of wanted) assert(require("node:fs").existsSync(path.join(__dirname, "assets/icons", name + ".webp")), "Missing icon " + name);
       // Each kind of mark follows its own switch, and the radio range has one too.

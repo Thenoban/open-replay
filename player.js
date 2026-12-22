@@ -1638,6 +1638,35 @@ function markLook(m) {
   return (m.look = { foe, lead, icon, word, layer: foe ? "marksFoe" : lead ? "marksLead" : "marksTeam", plain: !group && !foe });
 }
 const markWord = ({ word, plain }) => (markWords.has(word) ? say("sign." + word) : plain || /Director/.test(word) ? "" : word);
+// Direction marks carry a length in cm and an angle in degrees on the map.
+function markTip(m) {
+  if (!m.aim) return null;
+  const turn = (m.aim[1] * Math.PI) / 180;
+  return [m.x + m.aim[0] * Math.cos(turn), m.y + m.aim[0] * Math.sin(turn)];
+}
+function arrow(dx, dy, color, edge, headed) {
+  const long = Math.hypot(dx, dy),
+    head = headed ? Math.min(14, long / 2) : 0;
+  ctx.save();
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.beginPath();
+  ctx.moveTo(0, -2);
+  ctx.lineTo(long - head, -2);
+  if (head) {
+    ctx.lineTo(long - head, -head * 0.6);
+    ctx.lineTo(long, 0);
+    ctx.lineTo(long - head, head * 0.6);
+  }
+  ctx.lineTo(long - head, 2);
+  ctx.lineTo(0, 2);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = edge === color ? "#07191b" : edge;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
 function markFrame() {
   const on = { marksLead: $("marksLead").checked, marksTeam: $("marksTeam").checked, marksFoe: $("marksFoe").checked },
     close = zoom / match.fit;
@@ -1648,10 +1677,13 @@ function markFrame() {
     if (time < m.start || time >= m.end) continue;
     const look = markLook(m);
     // Seen from afar only the orders of squad leaders and spotted enemies stay.
-    if (!on[look.layer] || (close < 1.4 && (look.plain || look.layer === "marksTeam"))) continue;
+    if (!on[look.layer] || (close < 1.4 && ((look.plain && !m.aim) || look.layer === "marksTeam"))) continue;
     const x = X(m.x),
       y = Y(m.y);
-    if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
+    const tip = markTip(m),
+      ex = tip ? X(tip[0]) : x,
+      ey = tip ? Y(tip[1]) : y;
+    if (Math.max(x, ex) < -20 || Math.max(y, ey) < -20 || Math.min(x, ex) > width + 20 || Math.min(y, ey) > height + 20) continue;
     const color = teamColor(m.team),
       size = (look.plain ? 7 : look.foe ? 18 : look.lead ? 24 : 18) * (close < 1.4 ? 0.7 : 1),
       pic = look.icon && picture(look.icon, look.foe ? "#ffd84a" : color);
@@ -1659,8 +1691,9 @@ function markFrame() {
     // A mark that has stood for minutes is probably out of date.
     ctx.globalAlpha = time - m.start > 300000 ? 0.45 : 0.95;
     ctx.translate(x, y);
+    if (tip) arrow(ex - x, ey - y, look.foe ? "#ffd84a" : color, color, m.kind.endsWith("Director"));
     ctx.lineWidth = 1.5;
-    if (look.foe || !pic) {
+    if (!tip && (look.foe || !pic)) {
       const r = size * (look.foe ? 0.75 : 0.5);
       ctx.beginPath();
       if (look.foe) {

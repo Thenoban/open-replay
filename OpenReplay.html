@@ -473,6 +473,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
               <li><svg data-icon="map_commandmarker_squad_move" viewBox="0 0 28 20" aria-hidden="true"><path d="M14 17l-7-8h4V3h6v6h4z" fill="#56caff"/></svg><span data-i18n="legend.markLead"></span></li>
               <li><svg data-icon="map_commandmarker_move" viewBox="0 0 28 20" aria-hidden="true"><path d="M14 15l-5-6h3V5h4v4h3z" fill="#56caff"/></svg><span data-i18n="legend.markTeam"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M14 2l8 8-8 8-8-8z" fill="#ffd84a" stroke="#56caff" stroke-width="2"/></svg><span data-i18n="legend.markFoe"></span></li>
+              <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M3 8.5h14V5l8 5-8 5v-3.5H3z" fill="#ffd84a" stroke="#56caff" stroke-width="1.2"/></svg><span data-i18n="legend.arrow"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="8" fill="#56caff20" stroke="#56caff" stroke-dasharray="3 2"/></svg><span data-i18n="legend.reach"></span></li>
               <li><i class="mark bleeding">FOB</i><span data-i18n="legend.fob"></span></li>
               <li><i class="mark closed">HAB</i><span data-i18n="legend.hab"></span></li>
@@ -948,6 +949,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markLead": "Squad leader mark or dot, squad number",
   "legend.markTeam": "Fireteam leader mark, squad and team number",
   "legend.markFoe": "Enemy mark, edge shows who set it",
+  "legend.arrow": "Direction arrow, yellow for the enemy",
   "legend.reach": "Build range of a radio, 150 m",
   "mark.team": "Team {n}",
   "sign.Move": "Move",
@@ -1309,6 +1311,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markLead": "Manga lideri işareti ya da noktası, manga numarası",
   "legend.markTeam": "Tim lideri işareti, manga ve tim numarası",
   "legend.markFoe": "Düşman işareti, kenarı koyan taraf",
+  "legend.arrow": "Yön oku, sarıysa düşman yönü",
   "legend.reach": "Telsizden inşa menzili, 150 m",
   "mark.team": "Tim {n}",
   "sign.Move": "Git",
@@ -1670,6 +1673,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markLead": "Markierung oder Punkt des Truppführers, Truppnummer",
   "legend.markTeam": "Markierung des Feuerteams, Trupp und Team",
   "legend.markFoe": "Feindmarkierung, Rand zeigt die setzende Seite",
+  "legend.arrow": "Richtungspfeil, gelb für den Feind",
   "legend.reach": "Baureichweite des Funkgeräts, 150 m",
   "mark.team": "Team {n}",
   "sign.Move": "Bewegen",
@@ -2031,6 +2035,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markLead": "Метка или точка командира отряда, номер отряда",
   "legend.markTeam": "Метка огневой группы, номера отряда и группы",
   "legend.markFoe": "Метка противника, край: кто поставил",
+  "legend.arrow": "Стрелка направления, жёлтая для противника",
   "legend.reach": "Радиус строительства рации, 150 м",
   "mark.team": "Гр. {n}",
   "sign.Move": "Двигаться",
@@ -6165,6 +6170,35 @@ function markLook(m) {
   return (m.look = { foe, lead, icon, word, layer: foe ? "marksFoe" : lead ? "marksLead" : "marksTeam", plain: !group && !foe });
 }
 const markWord = ({ word, plain }) => (markWords.has(word) ? say("sign." + word) : plain || /Director/.test(word) ? "" : word);
+// Direction marks carry a length in cm and an angle in degrees on the map.
+function markTip(m) {
+  if (!m.aim) return null;
+  const turn = (m.aim[1] * Math.PI) / 180;
+  return [m.x + m.aim[0] * Math.cos(turn), m.y + m.aim[0] * Math.sin(turn)];
+}
+function arrow(dx, dy, color, edge, headed) {
+  const long = Math.hypot(dx, dy),
+    head = headed ? Math.min(14, long / 2) : 0;
+  ctx.save();
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.beginPath();
+  ctx.moveTo(0, -2);
+  ctx.lineTo(long - head, -2);
+  if (head) {
+    ctx.lineTo(long - head, -head * 0.6);
+    ctx.lineTo(long, 0);
+    ctx.lineTo(long - head, head * 0.6);
+  }
+  ctx.lineTo(long - head, 2);
+  ctx.lineTo(0, 2);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = edge === color ? "#07191b" : edge;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
 function markFrame() {
   const on = { marksLead: $("marksLead").checked, marksTeam: $("marksTeam").checked, marksFoe: $("marksFoe").checked },
     close = zoom / match.fit;
@@ -6175,10 +6209,13 @@ function markFrame() {
     if (time < m.start || time >= m.end) continue;
     const look = markLook(m);
     // Seen from afar only the orders of squad leaders and spotted enemies stay.
-    if (!on[look.layer] || (close < 1.4 && (look.plain || look.layer === "marksTeam"))) continue;
+    if (!on[look.layer] || (close < 1.4 && ((look.plain && !m.aim) || look.layer === "marksTeam"))) continue;
     const x = X(m.x),
       y = Y(m.y);
-    if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
+    const tip = markTip(m),
+      ex = tip ? X(tip[0]) : x,
+      ey = tip ? Y(tip[1]) : y;
+    if (Math.max(x, ex) < -20 || Math.max(y, ey) < -20 || Math.min(x, ex) > width + 20 || Math.min(y, ey) > height + 20) continue;
     const color = teamColor(m.team),
       size = (look.plain ? 7 : look.foe ? 18 : look.lead ? 24 : 18) * (close < 1.4 ? 0.7 : 1),
       pic = look.icon && picture(look.icon, look.foe ? "#ffd84a" : color);
@@ -6186,8 +6223,9 @@ function markFrame() {
     // A mark that has stood for minutes is probably out of date.
     ctx.globalAlpha = time - m.start > 300000 ? 0.45 : 0.95;
     ctx.translate(x, y);
+    if (tip) arrow(ex - x, ey - y, look.foe ? "#ffd84a" : color, color, m.kind.endsWith("Director"));
     ctx.lineWidth = 1.5;
-    if (look.foe || !pic) {
+    if (!tip && (look.foe || !pic)) {
       const r = size * (look.foe ? 0.75 : 0.5);
       ctx.beginPath();
       if (look.foe) {
