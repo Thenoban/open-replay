@@ -321,6 +321,35 @@ const { chromium } = require("playwright-core"),
         ),
       );
       assert.deepEqual(await page.evaluate(() => [markTip({ x: 10, y: 20, aim: [100, 90, 0] }).map(Math.round), markTip({ x: 0, y: 0 })]), [[10, 120], null]);
+      // Guns turn the short way, hold their last angle over a gap and carry what sits on them.
+      assert.deepEqual(await page.evaluate(() => {
+        const before = time, rows = gunRows, gun = { base: 180, aim: [0, 350, 0, 1000, 10, 0, 9000, 90, 0] }, top = { on: 7, base: 0, aim: [0, 5, 0] };
+        gunRows = { byId: new Map([[7, gun]]) };
+        const out = [500, 5000].map((t) => { time = t; return Math.round(gunAngle(gun, 90)); });
+        out.push(Math.round(gunAngle(top, 90)));
+        time = -1;
+        out.push(gunAngle(gun, 90));
+        time = before;
+        gunRows = rows;
+        return out;
+      }), [630, 280, 105, null]);
+      // The card names stance, weapon and load, and never shows rounds the recording does not have.
+      const gear = await page.evaluate(() => {
+        const before = time, out = { rounds: 0, zero: 0, prone: 0, load: 0 };
+        for (const a of tracks.values()) {
+          for (let i = 0; i < (a.hand?.length || 0); i += 2) {
+            time = a.hand[i] + 500;
+            const held = at(a.hand), w = match.weapons.find((w) => w.id === held), text = gearText(a);
+            if (/yaklaşık/.test(text)) out[w.rounds.some((v, k) => k % 3 && v) ? "rounds" : "zero"]++;
+          }
+          const lie = a.stance?.indexOf(2, 1);
+          if (lie % 2 === 1) { time = a.stance[lie - 1]; if (/Yatıyor/.test(gearText(a))) out.prone++; }
+          if (a.cargoAmmo) { time = a.cargoAmmo[0]; if (/mühimmat/.test(gearText(a))) out.load++; }
+        }
+        time = before;
+        return out;
+      });
+      assert(gear.rounds && gear.prone && gear.load && !gear.zero, JSON.stringify(gear));
       const wanted = await page.evaluate(() => [...new Set([...Object.values(markIcons), ...match.marks.map((m) => markLook(m).icon)].filter(Boolean))]);
       for (const name of wanted) assert(require("node:fs").existsSync(path.join(__dirname, "assets/icons", name + ".webp")), "Missing icon " + name);
       // Each kind of mark follows its own switch, and the radio range has one too.

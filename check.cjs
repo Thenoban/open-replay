@@ -78,6 +78,11 @@ assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
   assert.equal(habState(hab, undefined, 250), "radio");
   assert.equal(summarize.habOpened({ ...hab, spawn: 210 }, radio), 240);
   assert.equal(summarize.habOpened({ ...hab, spawn: undefined }, radio), undefined);
+  // With spawn points in the recording those decide, and a rebuilt HAB has a second one.
+  const told = { ...hab, opens: [{ start: 205, end: 260, open: [205, 0, 230, 1, 245, 0], sieged: [244, 1] }, { start: 290, end: 1000, open: [290, 0, 320, 1] }] };
+  assert.deepEqual([203, 210, 235, 250, 270, 300, 330, 550].map((t) => habState(told, radio, t)),
+    ["waiting", "waiting", "open", "sieged", "building", "waiting", "open", "radio"]);
+  assert.equal(summarize.habOpened(told, radio), 230);
   const s = summarize({ tracks: [], sides: [], teams: {}, tickets: [], objectives: [], events: [], duration: 1000,
     objects: [radio, hab, { id: 3, marker: "FOB", start: 0, end: 800 }, { id: 4, marker: "FOB", start: 0, end: 1000, bleeding: [990, 1] }] });
   assert.deepEqual(s.bases.map((b) => [b.parts.length, b.ended, b.lost]), [[1, true, true], [0, true, false], [0, false, false]]);
@@ -358,9 +363,37 @@ for (const path of process.argv.slice(2)) {
   for (const hab of r.objects.filter((o) => o.marker === "HAB"))
     for (const { side, points: p } of r.tracks)
       if (side && p[0] >= 60000 && Math.hypot(p[1] - hab.x, p[2] - hab.y) < 1500 && Math.abs(p[3] - hab.z) < 1000) {
-        const k = habState(hab, radios.get(hab.fob), p[0]);
+        // The opening moment comes from the game clock and can be a few packets late.
+        const now = habState(hab, radios.get(hab.fob), p[0]),
+          k = now === "waiting" ? habState(hab, radios.get(hab.fob), p[0] + 250) : now;
         born[k] = (born[k] || 0) + 1;
       }
+  // The spawn point says itself when it is open: nobody appears at a HAB that is closed.
+  assert.equal(r.partErrors.invalid, 0);
+  for (const s of r.spawns) assert(r.objects.some((o) => o.id === s.object && o.marker === s.kind), "Spawn without a structure");
+  assert(["sieged", "building", "radio"].every((k) => !born[k]), JSON.stringify(born));
+  // Vehicle guns: a shot that leaves next to exactly one armed vehicle goes where its gun points.
+  {
+    const near = (p, t) => {
+      let i = p.findLastIndex((v, k) => k % 6 === 0 && v <= t);
+      return i >= 0 && t - p[i] < 400 ? i : -1;
+    };
+    const off = [], guns = r.guns.filter((g) => g.vehicle && !g.on);
+    for (const s of r.shots.filter((s) => s.origin && s.direction).filter((s, i, all) => i % Math.ceil(all.length / 3000) === 0)) {
+      const found = guns.filter((g) => s.ms >= g.start && s.ms < g.end).flatMap((g) => {
+        const p = byId.get(g.vehicle)?.points, i = p ? near(p, s.ms) : -1;
+        return i >= 0 && Math.hypot(p[i + 1] - s.origin[0], p[i + 2] - s.origin[1], p[i + 3] - s.origin[2]) < 500 ? [[g, p[i + 4]]] : [];
+      });
+      if (found.length !== 1 || /Soldier|Rifle|M4A1|AK|M240|M249|RP[KD]|SVD|M110/.test(s.name)) continue;
+      const [g, hull] = found[0], k = g.aim.findLastIndex((v, j) => j % 3 === 0 && v <= s.ms);
+      if (k < 0) continue;
+      const shot = (Math.atan2(s.direction[1], s.direction[0]) * 180) / Math.PI;
+      off.push(Math.abs(((((hull + g.base + g.aim[k + 1] - shot + 540) % 360) + 360) % 360) - 180));
+    }
+    off.sort((a, b) => a - b);
+    if (process.env.SHOW) console.log("guns", off.length, "median", off[off.length >> 1]?.toFixed(2), "within 10", (off.filter((x) => x < 10).length / off.length).toFixed(3));
+    if (off.length >= 30) assert(off[off.length >> 1] < 3, "Gun lines are off: " + off[off.length >> 1]);
+  }
   let claimed = 0, sameSquad = 0;
   for (const ride of r.rides) {
     const claim = valueAt(byId.get(ride.vehicle)?.claim, ride.start + 500),

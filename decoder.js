@@ -40,7 +40,11 @@ function decodeReplay(buffer, progress = () => {}) {
   );
   const layout = u(layer.index + layer[0].length + 5);
   check(layout === 0 || layout === 2, "error.levelLayout");
+  // Bit positions are 32-bit numbers, so they count from the block and not from the file:
+  // counted from the file they would overflow at 512 MiB.
   let p = 0,
+    block = bytes,
+    blockStart = 0,
     limit = 0,
     ms = 0,
     packets = 0,
@@ -218,6 +222,131 @@ function decodeReplay(buffer, progress = () => {}) {
   function history(a, k, v) {
     (a[k] ??= []).push(ms, v);
   }
+  // Same, but only when the value differs from the last one.
+  function change(a, k, v) {
+    if (a[k]?.at(-1) !== v) history(a, k, v);
+  }
+  const degrees = (n) => (n * 360) / 65536;
+  // Rounds left in every magazine a weapon has. The first one is in the weapon. An update
+  // names only the magazines that changed.
+  function magazines(a, b) {
+    const total = b.pk(),
+      left = (a.magazines ??= []);
+    check(total <= 200);
+    left.length = Math.min(left.length, total);
+    for (let i = b.pk(); i; i = b.pk()) {
+      check(i <= total);
+      for (let h = b.pk(); h; h = b.pk()) {
+        const size = b.pk(),
+          end = b.pos + size;
+        check(end <= b.end);
+        if (schemas.get(a.name).get(h) === "RemainingRounds" && size === 32) left[i - 1] = b.read(32);
+        b.pos = end;
+      }
+    }
+    const loaded = left[0] ?? 0,
+      spare = left.slice(1).reduce((n, x) => n + (x || 0), 0),
+      list = (a.rounds ??= []);
+    if (list.at(-2) !== loaded || list.at(-1) !== spare) list.push(ms, loaded, spare);
+  }
+  // The game writes some moments in seconds of its own clock.
+  let clock = null;
+  const moment = (seconds) => (clock && seconds > 0 ? Math.round(ms + (seconds - clock[1]) * 1000 - (ms - clock[0])) : 0);
+  function extras(a, key, b, size) {
+    const start = b.pos;
+    if (a.side) {
+      if (key === "RemoteViewPitch16" && size === 16) {
+        const angle = degrees(b.read(16)),
+          value = Math.round((angle > 180 ? angle - 360 : angle) * 10) / 10,
+          list = (a.look ??= []);
+        if (!list.length || Math.abs(list.at(-1) - value) >= 1) list.push(ms, value);
+      } else if ((key === "bIsCrouched" || key === "bIsProne") && size === 1) {
+        a[key] = b.read(1);
+        change(a, "stance", a.bIsProne ? 2 : a.bIsCrouched ? 1 : 0);
+      } else if (key === "LeaningDirection" && size === 8) change(a, "lean", b.read(8));
+    } else if (key === "Magazines") magazines(a, b);
+    else if (key === "ItemCount" && size === 32) change(a, "count", b.read(32));
+    else if (key === "bReloading" && size === 1) change(a, "reload", b.read(1));
+    else if (key === "bAimingDownSights" && size === 1) change(a, "sights", b.read(1));
+    else if (key === "ReplicatedWorldTimeSecondsDouble" && size === 64) {
+      const raw = new DataView(new ArrayBuffer(8));
+      raw.setUint32(0, b.read(32), true);
+      raw.setUint32(4, b.read(32), true);
+      clock = [ms, raw.getFloat64(0, true)];
+    } else if (spawnPoint.test(a.name)) {
+      if (key === "WaveSpawnStartTime" && size === 32) a.wave ??= moment(real(b)) || undefined;
+      if (key === "ActivatedTimeStamp" && size === 32) a.ready = moment(real(b));
+      if (key === "bSieged" && size === 1) change(a, "sieges", (a.sieged = b.read(1)));
+      if (key === "bSpawningEnabled" && size === 1) a.disabled = !b.read(1);
+    }
+    b.pos = start;
+  }
+  const spawnPoint = /^BP_(ForwardBaseSpawn|SquadRallyPoint)_C$/;
+  // Small parts of an actor: the weapon in hand, the aim of a gun and the load of a vehicle.
+  const partFields = [
+    [/TurretMovement$/, "SQTurretMovementComponent"],
+    [/^Inventory$/, "SQPawnInventoryComponent"],
+    [/^SQVehicleResourceWeaponInventory$/, "SQVehicleResourceWeaponInventoryComponent"],
+  ];
+  const partSchema = new Map(),
+    partErrors = { invalid: 0 };
+  function smallParts(a, stream) {
+    const b = new Bits(stream.data, stream.pos, stream.end);
+    while (b.pos + 2 <= b.end) {
+      const rep = b.read(1);
+      let sub = 0;
+      if (!b.read(1)) {
+        sub = b.pk();
+        if (!sub) return;
+        if (!b.read(1)) {
+          if (b.read(1)) return;
+          b.pk();
+          if (!b.read(1)) b.pk();
+        }
+      }
+      const length = b.pk(),
+        stop = b.pos + length;
+      check(stop <= b.end);
+      if (sub && rep && length) {
+        let type = partSchema.get(sub);
+        if (type === undefined && names.has(sub)) {
+          type = partFields.find(([pattern]) => pattern.test(names.get(sub)))?.[1] ?? null;
+          partSchema.set(sub, type);
+        }
+        const schema = type && schemas.get(type);
+        if (schema) smallPart(a, schema, new Bits(b.data, b.pos + 1, stop));
+      }
+      b.pos = stop;
+    }
+  }
+  function smallPart(a, schema, q) {
+    const stop = q.end;
+    while (q.pos < stop) {
+      const h = q.pk();
+      if (!h) break;
+      const size = q.pk(),
+        end = q.pos + size,
+        key = schema.get(h);
+      check(end <= stop);
+      if (key === "RotationReplicatedMovement") {
+        const angle = () => (q.read(1) ? degrees(q.read(16)) : 0);
+        const pitch = angle(),
+          yaw = angle(),
+          list = (a.aim ??= []),
+          near = (x, y) => Math.abs(((x - y + 540) % 360) - 180) < 0.2;
+        if (!list.length || !near(list.at(-2), yaw) || !near(list.at(-1), pitch)) {
+          // A gun that stood still turns from now on, not since the last message.
+          if (a.aimed > list.at(-3) + 250) list.push(a.aimed, list.at(-2), list.at(-1));
+          list.push(ms, yaw, pitch);
+        }
+        a.aimed = ms;
+      } else if (key === "PendingWeapon" && a.side) change(a, "hand", q.pk());
+      else if (key === "CurrentConstructionAmount" && size === 32) change(a, "cargoBuild", q.read(32));
+      else if (key === "CurrentAmmoAmount" && size === 32) change(a, "cargoAmmo", q.read(32));
+      else if (key === "TotalSharedResourceAmount" && size === 32) a.cargoLimit = q.read(32);
+      q.pos = end;
+    }
+  }
   // An Unreal string that fills the whole field, without control and direction marks.
   function text(b, size) {
     if (size < 32 || size > 4128) return;
@@ -261,6 +390,7 @@ function decodeReplay(buffer, progress = () => {}) {
         loose(a, key, b, size);
         b.pos = from;
       }
+      extras(a, key, b, size);
       if (a.placement) structure(a.placement, key, b, size);
       if (key === "ClaimedBySquad") history(a, "claim", b.pk());
       if (key === "bIsEngineActive" && size === 1) history(a, "engine", b.read(1));
@@ -594,7 +724,14 @@ function decodeReplay(buffer, progress = () => {}) {
     name = structureFlags[key];
     if (name && size <= 8) history(o, name, b.read(size));
     if (key === "OwningFob") o.fob = b.pk() || o.fob;
-    if (key === "MySpawnPoint" && b.pk()) o.spawn ??= ms;
+    if (key === "MySpawnPoint") {
+      const id = b.pk();
+      // A HAB that is rebuilt gets a new spawn point.
+      if (id) {
+        o.spawn ??= ms;
+        (o.spawnIds ??= new Set()).add(id);
+      }
+    }
     if (key === "PlacedBy") o.controller = b.pk();
     if (key === "Instigator") o.placer ||= b.pk();
     if (key === "SquadState") o.squad = b.pk();
@@ -1036,11 +1173,8 @@ function decodeReplay(buffer, progress = () => {}) {
     packets++;
     const last = bytes[p + length - 1];
     check(last && length <= 65536);
-    let b = new Bits(
-      bytes,
-      p * 8,
-      (p + length - 1) * 8 + 31 - Math.clz32(last),
-    );
+    const from = p - blockStart;
+    let b = new Bits(block, from * 8, (from + length - 1) * 8 + 31 - Math.clz32(last));
     const control = b.read(1);
     let open = control && b.read(1),
       close = control && b.read(1);
@@ -1141,10 +1275,25 @@ function decodeReplay(buffer, progress = () => {}) {
           }
         }
       }
+      if (b.end - b.pos >= 9) {
+        const peek = new Bits(b.data, b.pos, b.end);
+        if (peek.read(2) === 3) {
+          const w = peek.read(6),
+            scaled = peek.read(1);
+          if (scaled && w > 0 && w <= 30 && peek.end - peek.pos >= 3 * w) {
+            const sign = 2 ** (w - 1);
+            a.spot = [0, 0, 0].map(() => ((peek.read(w) ^ sign) - sign) / 10);
+          }
+        }
+      }
       for (let i = 0; i < 4; i++)
         if (b.read(1)) {
           if (i === 1) {
-            for (let j = 0; j < 3; j++) if (b.read(1)) b.skip(16);
+            for (let j = 0; j < 3; j++)
+              if (b.read(1)) {
+                const angle = degrees(b.read(16));
+                if (j === 1) a.spawnYaw = angle;
+              }
           } else if (b.read(1)) {
             const w = b.read(6);
             b.skip(1 + 3 * w);
@@ -1169,7 +1318,22 @@ function decodeReplay(buffer, progress = () => {}) {
       } catch {
         markErrors.invalid++;
       }
-    if (a && !a.static) { fire(a, b); properties(a, b); }
+    if (a && !a.static) {
+      // The recording camera starts with a player number of its own and holds nothing.
+      if (a.name !== "BP_DemoSpectator_C")
+        try {
+          smallParts(a, b);
+        } catch {
+          partErrors.invalid++;
+        }
+      fire(a, b);
+      properties(a, b);
+      if (spawnPoint.test(a.name)) {
+        // Closed while enemies are near, and until the moment it opens again.
+        const open = !a.sieged && !a.disabled && !(a.ready > ms);
+        change(a, "open", +open);
+      }
+    }
   }
   let last = 0;
   for (let i = start; i < bytes.length; ) {
@@ -1187,6 +1351,9 @@ function decodeReplay(buffer, progress = () => {}) {
           u(i + 20) === size - 16,
       );
       last = u(i + 12);
+      check(size <= 268435456);
+      block = bytes.subarray(i, limit);
+      blockStart = i;
       p = i + 24;
       while (p < limit) {
         // Match the offline reader's ties-to-even conversion at half milliseconds.
@@ -1269,6 +1436,33 @@ function decodeReplay(buffer, progress = () => {}) {
       ride.closed = vehicle.end === duration ? "recording" : "channel";
     }
     ride.role = vehicle.name;
+  }
+  // Where each gun points. On a vehicle the angle is relative to its hull, a gun on the
+  // ground has its own base angle. Door guns and sights are left out, their base is unknown.
+  function gunList() {
+    const list = [];
+    for (const a of actors.values()) {
+      if (!a.aim || a.side || /door_?gun|periscope|scope_C|cmdrscope|cupola|loader|commander/i.test(a.name)) continue;
+      let vehicle = 0;
+      for (let i = 1; a.mount && i < a.mount.length; i += 2) {
+        const id = seats.get(a.mount[i])?.vehicle;
+        if (id && id !== a.id && actors.get(id)?.vehicle && !actors.get(id).air) vehicle = id;
+      }
+      const gun = { id: a.id, name: a.name, start: a.start, end: a.end, aim: new Float32Array(a.aim) };
+      if (vehicle) {
+        gun.vehicle = vehicle;
+        // These two sit backwards on their vehicle.
+        gun.base = /M1064A3_MortarTurret|Turret_Kornet/.test(a.name) ? 180 : 0;
+      } else if (a.spot) Object.assign(gun, { base: a.spawnYaw || 0, x: a.spot[0], y: a.spot[1], z: a.spot[2] });
+      else continue;
+      list.push(gun);
+    }
+    for (const gun of list)
+      if (/_RWS_/.test(gun.name)) {
+        const main = list.find((g) => g.vehicle && g.vehicle === gun.vehicle && !/_RWS_/.test(g.name));
+        if (main) gun.on = main.id;
+      }
+    return list;
   }
   // The recording omits the shooter for most mounted guns. The gun names its turret,
   // the turret its seat and the seat its occupant, so nothing is guessed from
@@ -1525,8 +1719,23 @@ function decodeReplay(buffer, progress = () => {}) {
       if (a.roll) a.roll = new Float32Array(a.roll);
       if (a.flight) a.flight = new Float32Array(a.flight);
       a.points = new Float32Array(a.points);
+      if (a.look) a.look = new Float32Array(a.look);
+      for (const key of ["bIsCrouched", "bIsProne", "aimed", "spot", "spawnYaw"]) delete a[key];
       tracks.push(a);
     }
+  const spawns = [...actors.values()]
+    .filter((a) => spawnPoint.test(a.name))
+    .map((a) => {
+      const object = objects.find((o) => o.id === a.id || o.spawnIds?.has(a.id)),
+        kind = a.name === "BP_SquadRallyPoint_C" ? "RP" : "HAB",
+        row = { id: a.id, object: object?.id, kind, start: a.start, end: a.end, wave: a.wave, open: a.open, sieged: a.sieges };
+      if (object) (object.opens ??= []).push(row);
+      return row;
+    });
+  for (const o of objects) {
+    delete o.spawnIds;
+    o.opens?.sort((a, b) => a.start - b.start);
+  }
   const sides = [...new Set(tracks.map((a) => a.side).filter(Boolean))];
   for (const side of sides) {
     const row = [...votes]
@@ -1665,6 +1874,12 @@ function decodeReplay(buffer, progress = () => {}) {
       })?.[0];
       return [{ kind, ...rest, end, team, number, squad, fireteam: fireteam >= 0 ? fireteam : null }];
     }),
+    partErrors,
+    guns: gunList(),
+    weapons: [...actors.values()]
+      .filter((a) => a.rounds || a.count)
+      .map(({ id, name, start, end, holder = [], rounds, count, reload, sights }) => ({ id, name, start, end, holder, rounds, count, reload, sights })),
+    spawns,
     objectives: [...objectives.values()],
     shots, contacts, incompleteEffects, fireErrors,
     skippedHitInfo,

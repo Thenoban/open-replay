@@ -13,7 +13,7 @@ OpenReplay.html dosyasını masaüstü Chrome ile aç. Replay dosyası seç dü�
 ## Kapsam
 
 - Squad 10.7.1, LinuxServer, v7 kapsayıcı, sıkıştırılmamış akış. İki farklı bölüm düzeni otomatik tanınır. Profil seçimi dosya adına veya mod etiketine bağlı değildir.
-- Gerçek kayıtlarda sınanan katmanlar modlu Gorodok_Skirmish_v2_WP ve vanilla Tallil_RAAS_v2. Başka sürümler, şifreli veya sıkıştırılmış dosyalar ve farklı mod sınıfları garanti edilmez. Girdi başına 512 MiB ve 5 milyon konum örneği sınırı vardır. Büyük dosyalar için yeterli boş bellek gerekir.
+- Gerçek kayıtlarda sınanan katmanlar modlu Gorodok_Skirmish_v2_WP ve vanilla Tallil_RAAS_v2. Başka sürümler, şifreli veya sıkıştırılmış dosyalar ve farklı mod sınıfları garanti edilmez. Girdi başına 1 GiB ve 5 milyon konum örneği sınırı vardır. Büyük dosyalar için yeterli boş bellek gerekir.
 - Bilet ve takım bağları PlayerState ve TeamState gözlemlerine göre çıkarılır. Hasar için pozitif ActualDamage ve güncellenen ServerTimestamp, yaralanma ve imha için ilgili durum bayrakları kullanılır. Hasar ve yaralanma olayları tek başına skor tablosu değildir. Resmi skor V10 ile ayrıca okunur.
 - Konumlar en fazla 500 ms ve 30 m içindeki iki örnek arasında sınırlı kübik eğriyle gösterilir. Kısa sürede aşırı büyük konum değişimleri birleştirilmez. 1,2 saniyeyi aşan veri boşluğunda simge gizlenebilir. 3B sahne ve sesler bu sürümde sunulmaz.
 - Dosya tarayıcıdaki bir Web Worker içinde okunur. Yükleme API'si, telemetri, kalıcı önbellek veya uzak bağımlılık yoktur. Sayfayı kapatmak oturumu sonlandırır. Girdi sınırları ve hata kontrolleri tam güvenlik denetimi anlamına gelmez.
@@ -244,3 +244,11 @@ Ekrana eklenmeyen bulgular:
 - **İHA:** Uçak kayıtta konum olarak gitmez. Oyun onu seçilen noktanın çevresinde dönen bir kolun ucuna asar. Noktayı, kolun boyunu ve açısını kayıt verir, haritadaki yer bunlardan hesaplanır. Oyun dosyasındaki hesapla aynıdır, ekran görüntüsüyle karşılaştırılmadı.
 - **Mangalar:** Kuran, kayıtta ad olarak durur. Ad tek bir oyuncuyla birebir eşleşirse o oyuncu gösterilir ve isimler kapalıyken numarası yazar. Kuranın Steam kimliği okunmaz. Dört maçtaki 86 manganın 84'ünde ilk lider kurandır. Hiçbir manga dakikalık örneklerde 9 kişiyi geçmedi.
 - **Komutan:** Takımın komutan kaydından gelir. Dört komutanlığın dördünde de komutan, komuta mangasının lideriydi. Gorodok kayıtlarında komutan kapalıdır.
+
+## Silah yönü, duruş, yük ve doğuş noktaları
+
+- `match.guns`: taret ve sabit silahların yönü. Araçta dünya yönü aracın yönü + `base` + dönüştür, `on` varsa taşıyan silahın dönüşü de eklenir. Yakınında tek silahlı araç bulunan atışlarla karşılaştırıldı: altı kayıtta ortanca fark 0,2-0,6 derece, atışların %91-99'u 10 derecenin içinde. Kapı silahları, periskoplar ve komutan kuleleri çizilmez, bağlantı açıları bilinmiyor.
+- Seçilen askerin duruşu, eğilmesi, elindeki silahı ve mermisi gösterilir. Mermi sayısı yarım saniyede bir yazılır ve atış sayısıyla tam tutmaz, bu yüzden "yaklaşık" denir. Hiç sayı yazılmayan eşyalarda mermi gösterilmez.
+- Araçta taşınan inşaat ve mühimmat miktarı gösterilir.
+- HAB'ın açık olup olmadığı artık kendi doğuş noktasından okunur (`match.spawns`). Yeniden kurulan HAB'ın her kuruluşta yeni bir doğuş noktası olur. Kapalı HAB kesikli çizilir. Rally kapalıyken de kesiklidir, yakından bakınca sonraki dalgaya kalan saniye yazar.
+- Dosya sınırı 1 GiB. Bit konumları veri parçasının başından sayılır, dosyanın başından sayılsaydı 512 MiB'ta taşardı. Araya boş parça konarak 663 MB yapılan kayıt, küçük hâliyle aynı sonucu verdi.

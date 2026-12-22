@@ -81,7 +81,7 @@ function load(file) {
   stopJob();
   if (
     !/\.replay$/i.test(file.name) ||
-    file.size > 512 * 1024 ** 2 ||
+    file.size > 1024 ** 3 ||
     file.size < 64
   )
     return stopJob("error.select");
@@ -388,6 +388,91 @@ function gameIcon(a, yaw, color) {
   stamp(role, 20);
   return true;
 }
+// Where guns point: on a vehicle relative to its hull, on the ground on their own base.
+let gunRows;
+const turn = (from, to, k) => from + (((to - from + 540) % 360) - 180) * k;
+function gunAim({ aim }) {
+  let lo = 0,
+    hi = aim.length / 3;
+  if (!hi || aim[0] > time) return null;
+  while (lo + 1 < hi) {
+    const k = (lo + hi) >> 1;
+    if (aim[3 * k] <= time) lo = k;
+    else hi = k;
+  }
+  const i = lo * 3,
+    gap = aim[i + 3] - aim[i];
+  return gap > 0 && gap <= 1500 ? turn(aim[i + 1], aim[i + 4], (time - aim[i]) / gap) : aim[i + 1];
+}
+function gunAngle(gun, hull) {
+  const own = gunAim(gun),
+    under = gun.on && gunRows.byId.get(gun.on);
+  return own == null ? null : hull + gun.base + own + (under ? gunAim(under) || 0 : 0);
+}
+function gunFrame() {
+  if (gunRows?.match !== match) {
+    gunRows = { match, byId: new Map(match.guns.map((g) => [g.id, g])), of: new Map(), ground: match.guns.filter((g) => !g.vehicle) };
+    for (const g of match.guns) if (g.vehicle) gunRows.of.set(g.vehicle, [...(gunRows.of.get(g.vehicle) || []), g]);
+  }
+  const line = (x, y, angle, from, to, color) => {
+    if (x < -30 || y < -30 || x > width + 30 || y > height + 30) return;
+    const c = Math.cos((angle * Math.PI) / 180),
+      s = Math.sin((angle * Math.PI) / 180);
+    for (const [w, ink] of [[4, "#07191bcc"], [2, color]]) {
+      ctx.lineWidth = w;
+      ctx.strokeStyle = ink;
+      ctx.beginPath();
+      ctx.moveTo(x + c * from, y + s * from);
+      ctx.lineTo(x + c * to, y + s * to);
+      ctx.stroke();
+    }
+  };
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const { x, y, yaw, a } of visible)
+    if (a.vehicle && !(at(a.hp) <= 0))
+      for (const gun of gunRows.of.get(a.id) || []) {
+        const angle = time >= gun.start && time < gun.end ? gunAngle(gun, yaw) : null;
+        if (angle != null) line(X(x), Y(y), angle, gun.on ? 3 : 0, gun.on ? 16 : 24, gun.on ? "#ffd84a" : "#fff");
+      }
+  if ($("objects").checked && zoom >= match.fit * 1.4)
+    for (const gun of gunRows.ground) {
+      const angle = time >= gun.start && ongoing(gun) ? gunAngle(gun, 0) : null;
+      if (angle != null) line(X(gun.x), Y(gun.y), angle, 6, 20, "#ffcd78");
+    }
+  ctx.restore();
+}
+let weaponsById;
+// What a soldier holds and does. The recording writes rounds twice a second, so they are close, not exact.
+function gearText(a) {
+  if (a.vehicle) {
+    const build = at(a.cargoBuild),
+      ammo = at(a.cargoAmmo);
+    if (build == null && ammo == null) return "";
+    return say("unit.cargo", { build: fmt(build || 0), ammo: fmt(ammo || 0) }) + (a.cargoLimit ? " " + say("unit.cargoLimit", { n: fmt(a.cargoLimit) }) : "");
+  }
+  if (!a.side || time < a.points[0] || time > a.end) return "";
+  if (weaponsById?.match !== match) weaponsById = { match, map: new Map(match.weapons.map((w) => [w.id, w])) };
+  const riding = activeRide.has(a.owner),
+    item = !riding && !at(a.wounds) && weaponsById.map.get(at(a.hand)),
+    held = item && time >= item.start && time < item.end ? item : null,
+    // Knives, binoculars and some launchers never get a number.
+    rounds = held?.rounds?.some((v, i) => i % 3 && v) ? held.rounds : null;
+  let k = -3;
+  while (rounds && k + 3 < rounds.length && rounds[k + 3] <= time) k += 3;
+  const stance = riding || at(a.wounds) ? 0 : at(a.stance),
+    lean = riding ? 1 : at(a.lean) ?? 1;
+  return [
+    stance === 1 && say("unit.crouched"),
+    stance === 2 && say("unit.prone"),
+    lean !== 1 && !riding && say(lean ? "unit.leanRight" : "unit.leanLeft"),
+    held && role(held) + (k >= 0 ? " " + say("unit.rounds", { n: rounds[k + 1], spare: rounds[k + 2] }) : held.count ? " " + say("unit.count", { n: at(held.count) ?? 0 }) : ""),
+    held && at(held.reload) && say("unit.reload"),
+    held && at(held.sights) && say("unit.sights"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 function crewBadge(a, x, y) {
   if (!a.vehicle || !crew.has(a.id)) return;
   ctx.save();
@@ -548,6 +633,7 @@ function paint() {
     ctx.restore();
     crewBadge(a, sx, sy);
   }
+  gunFrame();
   contactMarker();
   const scores = new Map();
   for (const [ms, id, n] of match.tickets) {
@@ -1018,6 +1104,9 @@ function panel(active) {
   ]
     .filter(Boolean)
     .join(", ");
+  const gear = gearText(a);
+  $("gear").hidden = !gear;
+  $("gear").textContent = gear;
   partsPanel(a);
   const flight = $("flight");
   flight.hidden = !active?.a.air;
@@ -1741,14 +1830,17 @@ function drawObjects() {
       ctx.restore();
       continue;
     }
-    const closed = o.marker === "HAB" && habState(o, radioOf(o), time) !== "open",
+    const point = o.marker === "RP" && o.opens?.at(-1),
+      closed = o.marker === "HAB" ? habState(o, radioOf(o), time) !== "open" : !!point && at(point.open) === 0,
+      // Rally points spawn in waves, one a minute.
+      wave = point?.wave && !closed && zoom >= match.fit * 4 && time >= point.start ? Math.ceil((((point.wave - time) % 60000) + 60000) % 60000 / 1000) : null,
       bleeding = o.marker === "FOB" && at(o.bleeding),
       number = o.marker === "RP" && zoom >= match.fit * 1.4 && match.squadNumbers[o.squad],
       text =
         o.marker === "YP" && zoom >= match.fit * 4
           ? role(o).slice(0, 22)
           : (o.marker === "AM" ? say("mark.ammo") : o.marker === "YP" ? say("mark.other") : o.marker) +
-            (number ? " " + number : "");
+            (number ? " " + number : "") + (wave == null ? "" : " " + wave + "″");
     ctx.fillStyle = "#07191bd9";
     ctx.strokeStyle = bleeding ? "#ff5a5a" : color;
     ctx.lineWidth = bleeding ? 2 : 1;

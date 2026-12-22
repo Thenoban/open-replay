@@ -14,6 +14,13 @@ function habState(hab, radio, t) {
     if (hab.build[i + 1] === 0) done = true;
   if (!done) return "building";
   if (!radio || t >= radio.end || valueAt(radio.spawning, t) === 0) return "radio";
+  // The spawn point of the HAB tells it directly, a rebuilt HAB has several in turn.
+  if (hab.opens) {
+    const point = hab.opens.filter((o) => o.start <= t).at(-1);
+    if (!point) return "waiting";
+    if (t >= point.end) return "building";
+    return valueAt(point.open, t) ? "open" : valueAt(point.sieged, t) ? "sieged" : "waiting";
+  }
   if (valueAt(radio.sieged, t)) return "sieged";
   // The spawn point appears about a second after completion and starts the countdown,
   // so one finished countdown is needed after it.
@@ -153,6 +160,10 @@ function takedown(match, radio, lost) {
   };
 }
 function habOpened(hab, radio) {
+  if (hab.opens) {
+    const times = hab.opens.flatMap((o) => (o.open || []).filter((v, i, h) => i % 2 === 0 && h[i + 1]));
+    return times.find((t) => habState(hab, radio, t) === "open");
+  }
   const changes = [hab.build, radio?.spawning, radio?.sieged, radio?.timer].flatMap((h) =>
     (h || []).filter((v, i) => i % 2 === 0),
   );

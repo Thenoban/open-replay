@@ -43,7 +43,7 @@ Player names are hidden until you turn them on under Layers. Think of other peop
 
 - Tested with Squad 10.6.0 and 10.7.1. Recordings from other versions open with a warning, and some details may be missing or wrong.
 - Tested with four recordings of full matches: vanilla Tallil Outskirts, vanilla Narva and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
-- Tested in Chrome on Windows. Files can be up to 512 MiB.
+- Tested in Chrome on Windows. Files can be up to 1 GiB.
 - The maps and icons come from the game and are in the `assets` folder. Without that folder the player shows a movement density layer and its own symbols. Maps from mods have no background.
 - Smoke from vehicle launchers and mortars is not shown, because the recording has no object for it. The size of a smoke circle is not a measurement.
 - Some values are estimates and the player labels them that way. Do not use the results as the only evidence for a ban.
