@@ -494,6 +494,23 @@ const { chromium } = require("playwright-core"),
       if (process.env.CAPTURE_PARTS)
         await page.screenshot({ path: process.env.CAPTURE_PARTS + "squads-" + (await page.evaluate(() => match.packets)) + ".png" });
       await page.locator("#eventTab").click();
+      // The switch of a destroyed engine stays on in the recording, the card must not say it runs.
+      assert.deepEqual(await page.evaluate(() => {
+        const bad = [], before = time;
+        for (const a of match.tracks)
+          for (const p of (a.parts || []).filter((x) => x.kind === "engine"))
+            for (let i = 0; i < p.hp.length; i += 2) {
+              if (p.hp[i + 1] > 0 || at(a.engine, p.hp[i]) == null) continue;
+              time = p.hp[i];
+              selected = a;
+              paint();
+              if ($("info").innerText.includes(say("unit.engineOn"))) bad.push(a.name);
+            }
+        selected = null;
+        time = before;
+        paint();
+        return bad;
+      }), []);
       // The card of a damaged vehicle lists its parts, and its history jumps to a blow.
       await page.evaluate(() => {
         const hurt = (p) => p.hp.some((v, i) => i % 2 && i > 1 && v < p.hp[i - 2]);

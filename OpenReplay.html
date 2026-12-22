@@ -5040,7 +5040,8 @@ function panel(active) {
     hp == null ? "HP –" : Math.max(0, hp).toFixed(0) + " HP",
     at(a.wounds) && say("unit.wounded"),
     active && activeRide.has(a.owner) && say("unit.riding"),
-    a.vehicle && at(a.engine) != null && say(at(a.engine) ? "unit.engineOn" : "unit.engineOff"),
+    // The switch stays on when the engine is destroyed.
+    a.vehicle && at(a.engine) != null && !a.parts?.some((p) => p.kind === "engine" && at(p.hp) <= 0) && say(at(a.engine) ? "unit.engineOn" : "unit.engineOff"),
     active ? Math.round((active.yaw + 360) % 360) + "°" : say("unit.nowhere"),
   ]
     .filter(Boolean)
