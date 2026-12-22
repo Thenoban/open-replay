@@ -3081,6 +3081,17 @@ const weaponNote = (w) =>
   [say("card.killed", { n: w.killed }), w.range && say("card.farthest", { m: meters(w.range) })].filter(Boolean).join(", ");
 // People near a wreck that blows up are credited to whoever destroyed it.
 const weaponName = (name) => (!name ? say("card.noWeapon") : /knocked|destroyed/i.test(name) ? say("card.wreck") : role({ name }));
+// Name, number and note of each weapon. The last row gathers what does not fit, so that the
+// rows always add up.
+function weaponRows(limit) {
+  const all = card.weapons,
+    shown = all.length > limit ? all.slice(0, limit - 1) : all,
+    rest = all.slice(shown.length),
+    sum = (key) => rest.reduce((n, w) => n + w[key], 0);
+  return shown
+    .map((w) => [weaponName(w.name), w.count, weaponNote(w)])
+    .concat(rest.length ? [[say("card.otherWeapons"), sum("count"), say("card.killed", { n: sum("killed") })]] : []);
+}
 const cardKey = () => [
   ["life", say(cardKind === "squad" ? "card.stood" : "card.living")],
   ["seat", say("card.seated")],
@@ -3244,14 +3255,14 @@ function drawCard() {
         say("tally.kills", { n: m.kills }), say("tally.deaths", { n: m.deaths }), say("tally.revives", { n: m.revives }), minutes(m.ms),
       ].filter(Boolean).join(", "), () => openCard("player", m.id))), "wide");
   }
-  const best = card.weapons[0]?.count || 1;
-  section(say("card.weapons"), card.weapons.slice(0, 7).map((w) => {
-    const el = row(weaponName(w.name), fmt(w.count), weaponNote(w));
-    el.style.setProperty("--part", (100 * w.count) / best + "%");
+  const arms = weaponRows(8),
+    best = Math.max(1, ...arms.map(([, n]) => n));
+  section(say("card.weapons"), arms.map(([name, n, note]) => {
+    const el = row(name, fmt(n), note);
+    el.style.setProperty("--part", (100 * n) / best + "%");
     el.className = "share";
     return el;
-  }));
-  if (card.missing) lists.at(-1)?.append(make("p", say("card.missing", { n: card.missing })));
+  }).concat(card.missing ? [make("p", say("card.missing", { n: card.missing }))] : []));
   section(say("card.victims"), card.victims.slice(0, 5).map(person));
   section(say("card.killers"), card.killers.slice(0, 5).map(person));
   section(say("card.vehicles"), card.rides.slice(0, 5).map((r) => row(role(r), minutes(r.ms))));
@@ -3309,7 +3320,7 @@ async function savePicture(name, width, height, scale, draw) {
       link.download = name + ".png";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      return bare ? "saved.bare" : $("names").checked ? "saved.names" : "saved.done";
+      return $("names").checked ? (bare ? "saved.bareNames" : "saved.names") : bare ? "saved.bare" : "saved.done";
     } catch (e) {
       plain = false;
       if (bare || e.name !== "SecurityError") return "error.picture";
@@ -3431,13 +3442,19 @@ function cardPicture(c) {
     });
     return top + 32 + rows.length * step + 14;
   };
-  const weapons = card.weapons.map((w) => [weaponName(w.name), fmt(w.count), weaponNote(w)]);
+  const armed = (x) => {
+    const end = column(x, say("card.weapons"), weaponRows(6).map(([name, n, note]) => [name, fmt(n), note]));
+    if (!card.missing) return;
+    c.fillStyle = INK.soft;
+    c.font = "15px " + DIN;
+    c.fillText(clipText(say("card.missing", { n: card.missing }), 360), x, card.weapons.length ? end - 16 : end);
+  };
   if (cardKind === "squad") {
     column(400, say("card.people"), card.members.slice(0, 6).map((m) => [personName(m.id), fmt(m.wounds),
       [say("tally.kills", { n: m.kills }), say("tally.deaths", { n: m.deaths }), say("tally.revives", { n: m.revives })].join(", ")]));
-    column(796, say("card.weapons"), weapons.slice(0, 6));
+    armed(796);
   } else {
-    column(400, say("card.weapons"), weapons.slice(0, 6));
+    armed(400);
     const next = column(796, say("card.vehicles"), card.rides.slice(0, 4).map((r) => [role(r), minutes(r.ms)]), 358, 28);
     column(796, say("card.built"), builtRows(), next, 28);
   }

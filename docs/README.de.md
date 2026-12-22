@@ -13,13 +13,13 @@ Sieh dir dein Squad-Match im Browser auf einer 2D-Karte noch einmal an. Open Rep
 1. Finde deine Aufnahme. Unter Windows speichert das Spiel Aufnahmen in `%LOCALAPPDATA%\SquadGame\Saved\Demos`.
 2. Öffne die Seite und wähle die Datei aus oder lege sie auf der Seite ab. Das Einlesen dauert einige Sekunden.
 3. Klicke auf einen wichtigen Moment oder wähle auf der Karte einen Soldaten, um ihm zu folgen.
-4. Öffne aus der Punktetabelle, der Truppliste oder beim gewählten Soldaten die **Spielkarte** und speichere sie als Bild.
+4. Öffne aus der Punktetabelle, der Truppliste oder beim gewählten Soldaten den **Spielbericht** und speichere ihn als Bild.
 
 Für die Nutzung ohne Internet lade [`OpenReplay.html`](../OpenReplay.html) herunter und öffne die Datei. Sie enthält den ganzen Player.
 
 ## Datenschutz
 
-Die Datei wird in deinem Browser gelesen und nicht hochgeladen. Es gibt kein Konto und kein Tracking. Die Seite speichert nur die gewählte Sprache. Spielernamen bleiben verborgen, bis du sie unter Ebenen einschaltest. Auch dann nennt das Bild einer Spielkarte nur diesen Spieler oder diesen Trupp.
+Die Datei wird in deinem Browser gelesen und nicht hochgeladen. Es gibt kein Konto und kein Tracking. Die Seite speichert nur die gewählte Sprache. Spielernamen bleiben verborgen, bis du sie unter Ebenen einschaltest. Auch dann nennt das Bild eines Spielberichts nur diesen Spieler oder diesen Trupp.
 
 ## Grenzen
 

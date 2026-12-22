@@ -401,7 +401,7 @@
   "card.killed": "{n} died",
   "card.farthest": "farthest {m}",
   "card.noWeapon": "Weapon not recorded",
-  "card.missing": "The game counts {n} more, the recording does not say who.",
+  "card.missing": "The game counts {n} more, without details.",
   "card.victims": "Downed most often",
   "card.killers": "Downed most often by",
   "card.vehicles": "Time in vehicles",
@@ -413,4 +413,6 @@
   "card.living": "Alive",
   "card.wreck": "Vehicle explosion",
   "card.founder": "Created the squad",
+  "card.otherWeapons": "Other weapons",
+  "saved.bareNames": "Picture saved without the game's map and icons. Those can only be saved on the website. It shows player names.",
 };

@@ -575,8 +575,10 @@ function cardsOf(match, overview) {
       seats = list.flatMap((m) => ridesOf(m.id)).flatMap((r) =>
         stays.filter((s) => s.id === person(r.player)).flatMap((s) => clip([[r.start, r.end]], [s.from, s.to]).map(([start, end]) => ({ ...r, start, end })))),
       side = overview.players.find((p) => members.has(person(p.id)))?.side;
+    const did = takes.filter((t) => t.kind === "enemy" && inside(t.by, t.ms)),
+      totals = Object.fromEntries(KEYS.map((key) => [key, list.reduce((n, m) => n + m[key], 0)]));
     return Object.assign(
-      common(takes.filter((t) => t.kind === "enemy" && inside(t.by, t.ms)), takes.filter((t) => inside(t.victim, t.ms)),
+      common(did, takes.filter((t) => inside(t.victim, t.ms)),
         revives.filter((r) => inside(r.by, r.ms)), revives.filter((r) => inside(r.who, r.ms)),
         (match.objects || []).filter((o) => o.by && inside(person(o.by), o.start)), seats),
       {
@@ -584,7 +586,8 @@ function cardsOf(match, overview) {
         side,
         members: list,
         founder: info.founder && person(info.founder),
-        totals: Object.fromEntries(KEYS.map((key) => [key, list.reduce((n, m) => n + m[key], 0)])),
+        totals,
+        missing: Math.max(0, totals.wounds - did.length),
         lives: merge(stays.map((s) => [s.from, s.to])),
         from,
         to,

@@ -401,7 +401,7 @@
   "card.killed": "{n} öldü",
   "card.farthest": "en uzak {m}",
   "card.noWeapon": "Silah kayıtta yok",
-  "card.missing": "Oyun {n} yaralama daha sayıyor, kimi yaraladığı kayıtta yok.",
+  "card.missing": "Oyun {n} tane daha sayıyor, ayrıntısı kayıtta yok.",
   "card.victims": "En çok yaraladığı",
   "card.killers": "En çok yaralayan",
   "card.vehicles": "Araçta geçen süre",
@@ -413,4 +413,6 @@
   "card.living": "Hayatta",
   "card.wreck": "Araç patlaması",
   "card.founder": "Mangayı kurdu",
+  "card.otherWeapons": "Diğer silahlar",
+  "saved.bareNames": "Resim, oyunun harita ve simgeleri olmadan indirildi. Bunlar yalnız sitede kaydedilebilir. Oyuncu adları görünüyor.",
 };

@@ -63,6 +63,12 @@ async function cardTest(page, errors) {
       }
     }
   }
+  // The weapon rows and the remark below them add up to the number at the top, also in the picture.
+  assert.deepEqual(await page.evaluate(() => overview.players.filter((p) => p.wounds != null).filter((p) => {
+    openCard("player", p.id);
+    return [6, 8].some((n) => weaponRows(n).length > n || weaponRows(n).reduce((sum, r) => sum + r[1], 0) + card.missing !== p.wounds);
+  }).length), 0);
+  await page.evaluate((id) => openCard("player", id), squad.id);
   // A mark on the line leads to its moment and its soldier.
   const spot = await page.evaluate(() => {
     const t = cardTicks.find((s) => s.item.body === card.takes[0].source && s.item.ms === card.takes[0].ms);
@@ -839,7 +845,13 @@ async function cardTest(page, errors) {
       );
       await page.setViewportSize({ width: 360, height: 760 });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "Too wide at 360 px");
-      await page.setViewportSize({ width: 390, height: 760 });
+      for (const [w, h] of [[360, 640], [390, 760]]) {
+        await page.setViewportSize({ width: w, height: h });
+        assert(await page.evaluate(() => {
+          focusUnit([...personAt.values()].find((a) => a.side));
+          return $("fit").getBoundingClientRect().bottom <= $("follow").getBoundingClientRect().top && !$("info").hidden && !$("follow").hidden;
+        }), "Map buttons do not fit next to a selected soldier at " + w);
+      }
       await page.locator("#fit").click();
       for (const code of ["en", "de", "ru", "tr"]) {
         await page.locator("#language").selectOption(code);

@@ -304,19 +304,23 @@ for (const path of process.argv.slice(2)) {
       for (const list of [card.lives, card.seated])
         list.forEach(([from, to], i) => assert(from <= to && to <= r.duration && (!i || from >= list[i - 1][1])));
     }
-    if (process.env.SHOW_CARDS) console.log(JSON.stringify(seen));
     assert.equal(seen.over, 0, "A card lists more than the game counted");
     assert(seen.listed >= seen.wounds * 0.9 || seen.wounds < 20, JSON.stringify(seen));
     // Counters split over the squads of a player never add up to more than the player has.
     const parts = new Map();
     for (const id of Object.keys(r.squads)) {
       const squad = cards.squad(+id);
+      if (squad) {
+        assert(squad.takes.length <= squad.totals.wounds, "Squad " + id + " lists more than the game counted");
+        assert.equal(squad.missing, squad.totals.wounds - squad.takes.length);
+      }
       for (const m of squad?.members || []) {
         assert(m.kills >= 0 && m.wounds >= 0 && m.deaths >= 0 && m.revives >= 0);
         parts.set(m.id, (parts.get(m.id) || 0) + m.wounds);
       }
     }
     for (const p of sum.players) if (p.wounds != null) assert((parts.get(p.id) || 0) <= p.wounds, p.id + " has more in squads");
+    if (process.env.SHOW_CARDS) console.log(JSON.stringify(seen));
   }
   for (const [t, id, , n, d] of downs) {
     assert.equal(n, undefined);

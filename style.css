@@ -362,6 +362,13 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   body:not(.wide):has(#info:not([hidden])) #viewer { grid-template-rows: minmax(150px, 1fr) minmax(250px, 56%) auto; }
   #info { max-height: 38%; padding: 10px 14px; }
   footer { padding: 6px 10px 8px; }
+  /* With a selected soldier the map is low. Two rows leave room for the name below them. */
+  #tools { grid-template-columns: repeat(6, 19px); }
+  #tools button { width: auto; grid-column: span 2; }
+  #tools :is(#saveMap, #fit) { grid-column: span 3; }
+  #follow { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #follow::before { content: "×"; float: right; margin-left: 10px; color: var(--soft); }
+  #follow::after { content: none; }
   #cardBody { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
   #cardHead { padding: 14px 8px 0 16px; }
   #cardTotals { gap: 6px 24px; padding: 12px 16px 4px; }
