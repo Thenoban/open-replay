@@ -400,6 +400,7 @@ for (const path of process.argv.slice(2)) {
         694746: [84, 0, 0, 13, 17, 17, 0],
         759873: [97, 0, 0, 10, 15, 15, 0],
         1780376: [164, 6, 1, 22, 23, 23, 2],
+        356597: [13, 1, 0, 1, 29, 29, 1],
       };
     if (expectedAir[r.packets])
       assert.deepEqual([kinds("thrown"), kinds("drone"), kinds("uav"), r.air.filter((a) => a.seen).length,
@@ -420,7 +421,7 @@ for (const path of process.argv.slice(2)) {
   const totals = [
     r.objectives.length,
     r.objectives.reduce((n, z) => n + z.progress.length / 2, 0),
-    r.objectives.reduce((n, z) => n + z.owner.length / 2, 0),
+    r.objectives.reduce((n, z) => n + (z.owner?.length || 0) / 2, 0),
   ];
   const expectedZones = {
     2372649: [7, 1173, 11],
