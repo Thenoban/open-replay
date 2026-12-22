@@ -350,7 +350,8 @@ function summarize(match) {
     const v = tickets[side];
     for (let i = 0; i < v.length && v[i] <= ended; i += 2) final.scores[side] = v[i + 1];
   }
-  if (winner) final.scores[winner] = match.outcome.tickets;
+  // Some recordings name the winner without its tickets. The last count stands then.
+  if (winner && match.outcome.tickets != null) final.scores[winner] = match.outcome.tickets;
 
   return {
     final,

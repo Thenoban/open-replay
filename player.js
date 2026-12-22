@@ -1084,7 +1084,9 @@ function panel(active) {
 }
 const partText = (part) => {
   const side = /(?:_L\d|Left)/.test(part.name) ? "Left" : "Right",
-    number = part.name.match(/_[LR](\d+)$/)?.[1];
+    number = part.name.match(/_[LR](\d+)$/)?.[1],
+    end = part.name.match(/^(Front|Rear)_wheel/i)?.[1];
+  if (end) return say(/^f/i.test(end) ? "part.wheelFront" : "part.wheelRear");
   if (part.kind === "wheel" || part.kind === "track") return say("part." + part.kind + side, { i: number });
   return say("part." + (part.kind === "rotor" ? (/^Main/.test(part.name) ? "mainRotor" : "tailRotor") : part.kind));
 };
@@ -1101,7 +1103,9 @@ function partsPanel(a) {
   box.replaceChildren(
     ...known.map((part) => {
       const hp = Math.max(0, at(part.hp)),
-        share = part.full ? hp / part.full : hp ? 1 : 0,
+        // Without a full value the highest one so far tells whether the part is damaged.
+        top = part.full || Math.max(...part.hp.filter((v, i) => i % 2 && part.hp[i - 1] <= time)),
+        share = hp ? hp / top : 0,
         row = make("div", null, hp < 1 ? "gone" : share < 0.995 ? "hurt" : "");
       row.style.setProperty("--left", 100 * share + "%");
       row.style.setProperty("--state", share < 0.35 ? "var(--dead)" : share < 0.995 ? "var(--down)" : "var(--up)");
@@ -1712,7 +1716,7 @@ function takedownText({ lost, takedown: { dug, shot, blast } }) {
     !lost && dug.length && say("take.own"),
   ]
     .filter(Boolean)
-    .join(". ") || say("take.unknown");
+    .join(". ") || say(blast > 150 ? "take.blasted" : "take.unknown");
 }
 function baseFrame() {
   for (const { base, card, status, note } of baseRows) {
@@ -2071,10 +2075,14 @@ function objectiveCards(box) {
   }
 }
 function zoneLabel(zone) {
-  return zone.name
-    .split("_UAID_")[0]
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace("-", " · ");
+  const plain = (z) => z.name.split("_UAID_")[0].replace(/_\d+$/, ""),
+    // One place can have several zones. They are numbered in the order of their names.
+    same = match.objectives.filter((z) => plain(z) === plain(zone)).sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    plain(zone)
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace("-", " · ") + (same.length > 1 ? " " + (same.indexOf(zone) + 1) : "")
+  );
 }
 function teamColor(n) {
   const i = match.sides.indexOf(sideIndex.get(n));

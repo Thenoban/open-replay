@@ -142,6 +142,8 @@ const { chromium } = require("playwright-core"),
         const text = document.querySelector("#viewer").textContent;
         return [...document.querySelectorAll("#viewer [title]")].reduce((all, el) => all + el.title, text);
       });
+      assert.deepEqual(await page.evaluate(() => ["Front_Wheel", "Rear_wheel", "wheel_L2"].map((name) => partText({ kind: "wheel", name }))),
+        ["Ön tekerlek", "Arka tekerlek", "Sol tekerlek 2"]);
       assert(!sum.aliases.some((n) => n.length > 5 && shown.includes(n)), "Names must stay hidden by default");
       await page.locator("#morePlayers").click();
       assert.equal(await page.locator("#players tbody tr").count(), sum.players);
@@ -286,7 +288,9 @@ const { chromium } = require("playwright-core"),
       await page.locator("#filter").selectOption("");
       await page.locator("#fit").click();
       await page.locator("#zoneTab").click();
-      assert((await page.locator(".objective").count()) >= 3);
+      const zones = await page.evaluate(() => match.objectives.length);
+      assert(zones > 0);
+      assert.equal(await page.locator(".objective").count(), zones);
       assert.equal(await page.locator(".fob").count(), await page.evaluate(() => overview.bases.length));
       const withHab = await page.evaluate(() => baseRows.findIndex((x) => x.base.parts.some((o) => o.marker === "HAB")));
       await page.locator(".fob").nth(withHab).getByText("HAB açıldı").first().click();
@@ -294,7 +298,8 @@ const { chromium } = require("playwright-core"),
       assert((await page.locator(".fob").nth(withHab).innerText()).includes("Mühimmat"));
       const fallen = await page.evaluate(() => baseRows.findIndex((x) => x.base.lost));
       await page.locator(".fob").nth(fallen).getByText("Düşürüldü").last().click();
-      assert(/Söken|Vuran|Sökülürken/.test(await page.locator(".fob").nth(fallen).innerText()));
+      const fell = await page.locator(".fob").nth(fallen).innerText();
+      assert(/Söken|Vuran|Sökülürken|Patlama/.test(fell), fell);
       if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
         await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + "-fallen.png"});
       await page.locator(".fob").nth(withHab).getByText("HAB açıldı").first().click();

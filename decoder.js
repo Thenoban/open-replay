@@ -326,7 +326,10 @@ function decodeReplay(buffer, progress = () => {}) {
         totals.get(a.id)[teamCounters[key]] = /^Num/.test(key) ? b.read(32) | 0 : real(b);
       }
       if (/GameState/.test(a.name)) {
-        if (key === "WinningTeam") outcome.team = b.pk();
+        if (key === "WinningTeam") {
+          outcome.team = b.pk();
+          if (outcome.team) outcome.ms = ms;
+        }
         if (key === "WinningTeamTickets" && size === 32) {
           outcome.tickets = b.read(32) | 0;
           outcome.ms = ms;
@@ -757,10 +760,14 @@ function decodeReplay(buffer, progress = () => {}) {
     a.points.push(ms, xyz[0], xyz[1], xyz[2], yaw, pitch);
     (a.flight ??= []).push(stamp, roll, ...xyz.slice(3, 6));
   }
-  function extraComponent(a, b, key, stop, air) {
+  const zoneSchemas = {
+    SQCaptureZone: "SQCaptureZoneComponent",
+    SQCaptureZoneInvasion: "SQCaptureZoneInvasionComponent",
+  };
+  function extraComponent(a, b, key, stop, air, zoneSchema) {
     const q = new Bits(b.data, b.pos + 1, stop);
     const schema = schemas.get(
-      air ? "SQHelicopterMovementComponent" : "SQCaptureZoneComponent",
+      air ? "SQHelicopterMovementComponent" : zoneSchema,
     );
     if (!schema) return;
     while (q.pos < stop) {
@@ -800,7 +807,7 @@ function decodeReplay(buffer, progress = () => {}) {
   // follows from that name, so the field number is looked up in every class it can have.
   const partKinds = [
       [/^EngineComponent/, "engine", ["SQVehicleEngine", "SQRotorComponent"]],
-      [/wheel_[LR]\d+$/i, "wheel", ["SQVehicleWheel"]],
+      [/wheel_[LR]\d+$|^(Front|Rear)_wheel/i, "wheel", ["SQVehicleWheel"]],
       [/^Track(Left|Right)Component/, "track", ["SQVehicleTrack"]],
       [/^Ammo(Rack)?Component/, "ammo", ["SQVehicleAmmoBox"]],
       [/^(Main|Tail)RotorComponent/, "rotor", ["SQRotorBladesComponent"]],
@@ -861,8 +868,8 @@ function decodeReplay(buffer, progress = () => {}) {
       if (sub && rep && length) {
         const label = names.get(sub);
         if (!a.static) vehiclePart(a, sub, b, stop);
-        if (label === "SQCaptureZone" && a.static)
-          extraComponent(a, b, sub, stop, false);
+        if (a.static && Object.hasOwn(zoneSchemas, label))
+          extraComponent(a, b, sub, stop, false, zoneSchemas[label]);
         if (
           flightIds.has(sub) ||
           (label === "MovementComponent" && /^(BP_MI8_|BP_Z8G_)/.test(a.name))
@@ -1010,7 +1017,7 @@ function decodeReplay(buffer, progress = () => {}) {
       a.end = duration;
       channels.set(ch, a);
       b.pk();
-      const marker = name.startsWith("BP_FOBRadio_")
+      const marker = /^BP_FOBRadio_/i.test(name)
         ? "FOB"
         : name === "BP_SquadRallyPoint_C"
           ? "RP"
@@ -1018,7 +1025,8 @@ function decodeReplay(buffer, progress = () => {}) {
             ? "AM"
             : name.includes("_Hab_")
               ? "HAB"
-              : buildable(name)
+              : // The field that marks a structure can arrive later, so the rest is sorted out at the end.
+                !side && !looseKind(name) && !schemas.get(name)?.vehicle
                 ? "YP"
                 : null;
       if (marker && b.end - b.pos >= 9) {
@@ -1050,7 +1058,7 @@ function decodeReplay(buffer, progress = () => {}) {
           } else if (b.read(1)) {
             const w = b.read(6);
             b.skip(1 + 3 * w);
-          } else b.skip(96);
+          } else b.skip(192); // three doubles
         }
     }
     const a = channels.get(ch);
@@ -1351,6 +1359,8 @@ function decodeReplay(buffer, progress = () => {}) {
           const id = a.holder[i + 1];
           controllers.set(id, controllers.has(id) && controllers.get(id) !== a.id ? 0 : a.id);
         }
+  for (let i = objects.length - 1; i >= 0; i--)
+    if (objects[i].marker === "YP" && !buildable(objects[i].name)) objects.splice(i, 1);
   for (const o of objects) {
     const by = controllers.get(o.controller) || actors.get(o.placer)?.player;
     if (by) o.by = by;

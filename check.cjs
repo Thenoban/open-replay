@@ -35,6 +35,10 @@ assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
     tickets: [[0, 1, 9], [0, 2, 9], [50, 1, 5], [90, 2, 4]] });
   assert.deepEqual(timed.final, { ms: 60, scores: { A: 5, B: 8 }, winner: "B" });
   assert.deepEqual(timed.totals, { A: {}, B: { kills: 3 } });
+  // The winner can be named without its tickets.
+  const bare = summarize({ tracks: [], sides: ["A", "B"], teams: { A: 1, B: 2 }, objectives: [], events: [],
+    outcome: { ms: 60, team: 2 }, tickets: [[0, 1, 9], [0, 2, 9], [50, 1, 0], [55, 2, 7]] });
+  assert.deepEqual(bare.final, { ms: 50, scores: { A: 0, B: 9 }, winner: "B" });
   // After a reconnect only the newer state shows a score, without losing counters.
   const back = summarize({ tracks: [line(1, "A", 10, 0), line(2, "A", 11, 0), line(3, "A", 12, 0)],
     sides: ["A"], teams: {}, tickets: [], objectives: [], events: [], players: {
@@ -280,6 +284,13 @@ for (const path of process.argv.slice(2)) {
     const all = r.events.filter((e) => e[2] === "up").length;
     if (expectedUps[r.packets]) assert.deepEqual([all, ups.length, ups.length - known.length], expectedUps[r.packets]);
   }
+  // Structures by marker, each once and inside the map.
+  {
+    assert.equal(new Set(r.objects.map((o) => o.id)).size, r.objects.length);
+    assert(r.objects.every((o) => Math.abs(o.x) < 400000 && Math.abs(o.y) < 400000));
+    const expectedObjects = { 2372649: 128, 694746: 62, 759873: 68, 1780376: 133, 356597: 38, 2906438: 128, 3198377: 564 };
+    if (expectedObjects[r.packets]) assert.equal(r.objects.length, expectedObjects[r.packets]);
+  }
   const count = (type, test = () => true) => r.events.filter((e) => e[2] === type && test(e[4])).length;
   // score rows, kills, deaths, wounds, revives | deaths, killers, revives, medics, new wound sources
   const expectedV10 = {
@@ -391,7 +402,8 @@ for (const path of process.argv.slice(2)) {
         if (touched.get(part.id)?.some((t) => Math.abs(t - part.hp[i]) <= 300)) seen++;
       }
     // A first value that arrives late counts as a blow: the part is gone,
-    // was higher later or on another vehicle of that type, or a hit names it.
+    // was higher later or on another vehicle of that type, a hit names it,
+    // or the hull took damage at that very moment.
     const highest = new Map();
     for (const a of r.tracks)
       for (const p of a.parts || [])
@@ -401,17 +413,39 @@ for (const path of process.argv.slice(2)) {
       for (const blow of summarize.vehicleBlows(r, a))
         for (const { part, left } of blow.parts)
           if (left != null)
-            assert(part.hp[1] <= 0 || highest.get(a.name + part.name) > part.hp[1] + 0.5 || touched.get(part.id)?.some((t) => Math.abs(t - part.hp[0]) <= 300), a.name + " " + part.name);
+            assert(part.hp[1] <= 0 || a.hp.some((v, i) => i % 2 === 0 && v === part.hp[0]) || highest.get(a.name + part.name) > part.hp[1] + 0.5 || touched.get(part.id)?.some((t) => Math.abs(t - part.hp[0]) <= 300), a.name + " " + part.name);
     const expectedParts = {
       2372649: [252, 313, 293, 311],
       694746: [136, 76, 71, 91],
       759873: [158, 68, 62, 62],
       1780376: [271, 424, 373, 309],
       2906438: [204, 148, 117, 335],
+      3198377: [334, 318, 256, 557],
     };
     if (expectedParts[r.packets])
       assert.deepEqual([parts.length, losses, seen, r.tracks.filter((a) => a.vehicle)
         .reduce((n, a) => n + summarize.vehicleBlows(r, a).length, 0)], expectedParts[r.packets]);
+  }
+  // Al Basrah, an invasion with insurgents: motorcycles, their own radio, explosives with a
+  // scale of their own, and a winner without a ticket count.
+  if (r.packets === 3198377) {
+    const kind = (m) => r.objects.filter((o) => o.marker === m).length;
+    assert.deepEqual(["FOB", "HAB", "RP", "AM", "YP"].map(kind), [6, 7, 18, 26, 507]);
+    assert(r.objects.some((o) => o.name === "BP_FobRadio_INS_C" && o.marker === "FOB"));
+    assert.deepEqual(sum.final, { ms: 3288802, scores: { INS: 552, USA: 0 }, winner: "INS" });
+    assert.equal(r.outcome.tickets, undefined);
+    // The attackers gain tickets within a second of each zone they take.
+    assert.deepEqual(r.objectives.map((z) => [z.name, z.owner]), [["01-BasrahAirport_14", [874323, 0, 994917, 1]],
+      ["01-BasrahAirport_15", [2384844, 0, 2453480, 1]]]);
+    const attack = r.tickets.filter((t) => t[1] === r.teams.USA);
+    const gains = attack.filter((t, i) => i && t[2] > attack[i - 1][2]).map((t) => t[0]);
+    assert.equal(gains.length, 2);
+    r.objectives.forEach((z, i) => assert(gains[i] > z.owner[2] && gains[i] - z.owner[2] < 1000));
+    const wheels = r.tracks.flatMap((a) => a.parts || []).filter((p) => /^(Front|Rear)_wheel/i.test(p.name));
+    assert(wheels.length && wheels.every((p) => p.kind === "wheel"));
+    assert.deepEqual([downs.length, count("dead"), count("up"), wheels.length], [550, 468, 118, 42]);
+    for (const key of ["kills", "revives"]) assert.equal(everyone(key), byTeam(key));
+    assert.deepEqual([everyone("kills"), everyone("wounds"), byTeam("wounds")], [424, 549, 551]);
   }
   // Thrown items start at the hand of the soldier the recording names, blasts match the
   // damage they did, and every squad has its founder and at most nine members.
@@ -450,8 +484,8 @@ for (const path of process.argv.slice(2)) {
         squads.length, squads.filter((s) => s[1].founder).length, r.commanders.length], expectedAir[r.packets]);
   }
   const expectedV11 = {
-    2372649: [10, 3, 3, 43, { open: 102 }, 534, 445],
-    694746: [3, 1, 0, 5, { open: 30 }, 164, 148],
+    2372649: [10, 3, 3, 65, { open: 102 }, 534, 445],
+    694746: [3, 1, 0, 8, { open: 30 }, 164, 148],
     759873: [4, 3, 0, 5, { open: 87 }, 130, 119],
   };
   if (expectedV11[r.packets])
