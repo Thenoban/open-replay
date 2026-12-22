@@ -328,6 +328,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
 #controls .quiet { padding: 9px 10px; font-family: var(--din); }
 #play { width: 52px; height: 38px; display: grid; place-items: center; padding: 0; }
 #time { margin: 0 14px; font: 18px var(--din); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#server { color: var(--soft); font: 14px var(--din); font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 10px; }
+#server.slow { color: #f0b43c; }
 #layerToggle { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 #layers { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 4; width: min(400px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 36px #0008; }
 #layers b { grid-column: 1 / -1; font: 600 16px var(--din); margin-bottom: 4px; }
@@ -361,6 +363,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   body:not(.wide):has(#info:not([hidden])) #viewer { grid-template-rows: minmax(150px, 1fr) minmax(250px, 56%) auto; }
   #info { max-height: 38%; padding: 10px 14px; }
   footer { padding: 6px 10px 8px; }
+  /* The marked stretches of the timeline stay. */
+  #server { display: none; }
   #keyMoments { height: 22px; }
   #keyMoments .zone, #keyMoments .second { display: none; }
 }
@@ -474,6 +478,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
               <li><svg data-icon="map_commandmarker_move" viewBox="0 0 28 20" aria-hidden="true"><path d="M14 15l-5-6h3V5h4v4h3z" fill="#56caff"/></svg><span data-i18n="legend.markTeam"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M14 2l8 8-8 8-8-8z" fill="#ffd84a" stroke="#56caff" stroke-width="2"/></svg><span data-i18n="legend.markFoe"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M3 8.5h14V5l8 5-8 5v-3.5H3z" fill="#ffd84a" stroke="#56caff" stroke-width="1.2"/></svg><span data-i18n="legend.arrow"></span></li>
+              <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="9" cy="14" r="4" fill="#56caff"/><path d="M12 6a9 9 0 0 1 5 5M14 2a13 13 0 0 1 7 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span data-i18n="legend.radio"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="8" fill="#56caff20" stroke="#56caff" stroke-dasharray="3 2"/></svg><span data-i18n="legend.reach"></span></li>
               <li><i class="mark bleeding">FOB</i><span data-i18n="legend.fob"></span></li>
               <li><i class="mark closed">HAB</i><span data-i18n="legend.hab"></span></li>
@@ -581,6 +586,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
           <button id="next" class="quiet" data-i18n-title="play.next" data-i18n-label="play.next">+10</button>
           <button id="nextEvent" class="quiet" data-i18n-title="play.nextEvent" data-i18n-label="play.nextEvent"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M13 3h2v12h-2zM3 3v12l9-6z"/></svg></button>
           <output id="time"></output>
+          <span id="server" data-i18n-title="play.serverTitle" hidden></span>
           <select id="speed" data-i18n-label="play.speed" data-i18n-title="play.speed">
             <option value="0.25">0.25×</option>
             <option value="0.5">0.5×</option>
@@ -750,6 +756,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.count": "({n} left)",
   "unit.reload": "Reloading",
   "unit.sights": "Aiming",
+  "unit.radio": "Using the radio",
+  "unit.ping": "Ping {n} ms",
   "unit.cargo": "Load: {build} construction, {ammo} ammo",
   "unit.cargoLimit": "(up to {n})",
   "unit.engineOn": "Engine running",
@@ -854,6 +862,9 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "flights.go": "Go to flight ({n})",
   "zones.title": "Objectives ({n})",
   "zones.none": "This recording has no objective updates.",
+  "zones.lead": "{team} {n} ahead",
+  "zones.leadOnly": "{n} people ahead",
+  "zones.idle": "Never changed hands: {names}. The recording does not say who owns it.",
   "team.unknown": "Unknown",
   "team.neutral": "Neutral",
   "team.number": "Team {number}",
@@ -896,6 +907,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "play.back": "Back 10 seconds (←)",
   "play.next": "Forward 10 seconds (→)",
   "play.speed": "Playback speed",
+  "play.server": "Server {n}",
+  "play.serverTitle": "Server updates per second. On the timeline below 40 is yellow, below 20 is red.",
   "play.seek": "Match time",
   "play.previousEvent": "Previous event (J)",
   "play.nextEvent": "Next event (K)",
@@ -961,6 +974,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markTeam": "Fireteam leader mark, squad and team number",
   "legend.markFoe": "Enemy mark, edge shows who set it",
   "legend.arrow": "Direction arrow, yellow for the enemy",
+  "legend.radio": "Squad leader on the radio",
   "legend.reach": "Build range of a radio, 150 m",
   "mark.team": "Team {n}",
   "sign.Move": "Move",
@@ -1122,6 +1136,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.count": "({n} adet)",
   "unit.reload": "Şarjör değiştiriyor",
   "unit.sights": "Nişan alıyor",
+  "unit.radio": "Telsizi kullanıyor",
+  "unit.ping": "Ping {n} ms",
   "unit.cargo": "Yük: {build} inşaat, {ammo} mühimmat",
   "unit.cargoLimit": "(en çok {n})",
   "unit.engineOn": "Motor çalışıyor",
@@ -1226,6 +1242,9 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "flights.go": "Uçuşa git ({n})",
   "zones.title": "Hedefler ({n})",
   "zones.none": "Bu kayıtta hedef güncellemesi yok.",
+  "zones.lead": "{team} {n} kişi üstün",
+  "zones.leadOnly": "{n} kişi üstünlük",
+  "zones.idle": "Hiç el değiştirmeyen: {names}. Sahibi kayıtta yok.",
   "team.unknown": "Bilinmiyor",
   "team.neutral": "Nötr",
   "team.number": "Takım {number}",
@@ -1268,6 +1287,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "play.back": "10 saniye geri (←)",
   "play.next": "10 saniye ileri (→)",
   "play.speed": "Oynatma hızı",
+  "play.server": "Sunucu {n}",
+  "play.serverTitle": "Sunucunun saniyedeki güncelleme sayısı. Zaman çizgisinde 40’ın altı sarı, 20’nin altı kırmızı.",
   "play.seek": "Maç zamanı",
   "play.previousEvent": "Önceki olay (J)",
   "play.nextEvent": "Sonraki olay (K)",
@@ -1333,6 +1354,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markTeam": "Tim lideri işareti, manga ve tim numarası",
   "legend.markFoe": "Düşman işareti, kenarı koyan taraf",
   "legend.arrow": "Yön oku, sarıysa düşman yönü",
+  "legend.radio": "Telsiz kullanan manga lideri",
   "legend.reach": "Telsizden inşa menzili, 150 m",
   "mark.team": "Tim {n}",
   "sign.Move": "Git",
@@ -1494,6 +1516,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.count": "({n} Stück)",
   "unit.reload": "Lädt nach",
   "unit.sights": "Zielt",
+  "unit.radio": "Benutzt das Funkgerät",
+  "unit.ping": "Ping {n} ms",
   "unit.cargo": "Ladung: {build} Baumaterial, {ammo} Munition",
   "unit.cargoLimit": "(höchstens {n})",
   "unit.engineOn": "Motor läuft",
@@ -1598,6 +1622,9 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "flights.go": "Zum Flug ({n})",
   "zones.title": "Ziele ({n})",
   "zones.none": "Diese Aufnahme enthält keine Zielmeldungen.",
+  "zones.lead": "{team} mit {n} Personen in Überzahl",
+  "zones.leadOnly": "{n} Personen Überzahl",
+  "zones.idle": "Nie den Besitzer gewechselt: {names}. Wem es gehört, steht nicht in der Aufnahme.",
   "team.unknown": "Unbekannt",
   "team.neutral": "Neutral",
   "team.number": "Team {number}",
@@ -1640,6 +1667,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "play.back": "10 Sekunden zurück (←)",
   "play.next": "10 Sekunden vor (→)",
   "play.speed": "Abspieltempo",
+  "play.server": "Server {n}",
+  "play.serverTitle": "Server-Updates pro Sekunde. Auf der Zeitleiste ist unter 40 gelb, unter 20 rot.",
   "play.seek": "Matchzeit",
   "play.previousEvent": "Voriges Ereignis (J)",
   "play.nextEvent": "Nächstes Ereignis (K)",
@@ -1705,6 +1734,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markTeam": "Markierung des Feuerteams, Trupp und Team",
   "legend.markFoe": "Feindmarkierung, Rand zeigt die setzende Seite",
   "legend.arrow": "Richtungspfeil, gelb für den Feind",
+  "legend.radio": "Truppführer am Funkgerät",
   "legend.reach": "Baureichweite des Funkgeräts, 150 m",
   "mark.team": "Team {n}",
   "sign.Move": "Bewegen",
@@ -1866,6 +1896,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.count": "({n} шт.)",
   "unit.reload": "Перезаряжает",
   "unit.sights": "Целится",
+  "unit.radio": "Говорит по рации",
+  "unit.ping": "Пинг {n} мс",
   "unit.cargo": "Груз: {build} стройматериалов, {ammo} боеприпасов",
   "unit.cargoLimit": "(до {n})",
   "unit.engineOn": "Двигатель работает",
@@ -1970,6 +2002,9 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "flights.go": "К полёту ({n})",
   "zones.title": "Точки ({n})",
   "zones.none": "В этой записи нет обновлений точек.",
+  "zones.lead": "{team}: перевес {n} чел.",
+  "zones.leadOnly": "перевес {n} чел.",
+  "zones.idle": "Ни разу не меняли владельца: {names}. Владелец в записи не указан.",
   "team.unknown": "Неизвестно",
   "team.neutral": "Нейтральная",
   "team.number": "Команда {number}",
@@ -2012,6 +2047,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "play.back": "10 секунд назад (←)",
   "play.next": "10 секунд вперёд (→)",
   "play.speed": "Скорость воспроизведения",
+  "play.server": "Сервер {n}",
+  "play.serverTitle": "Обновлений сервера в секунду. На шкале ниже 40 – жёлтым, ниже 20 – красным.",
   "play.seek": "Время матча",
   "play.previousEvent": "Предыдущее событие (J)",
   "play.nextEvent": "Следующее событие (K)",
@@ -2077,6 +2114,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "legend.markTeam": "Метка огневой группы, номера отряда и группы",
   "legend.markFoe": "Метка противника, край: кто поставил",
   "legend.arrow": "Стрелка направления, жёлтая для противника",
+  "legend.radio": "Командир отряда на рации",
   "legend.reach": "Радиус строительства рации, 150 м",
   "mark.team": "Гр. {n}",
   "sign.Move": "Двигаться",
@@ -2410,6 +2448,7 @@ function decodeReplay(buffer, progress = () => {}) {
   // The game writes some moments in seconds of its own clock.
   let clock = null;
   const moment = (seconds) => (clock && seconds > 0 ? Math.round(ms + (seconds - clock[1]) * 1000 - (ms - clock[0])) : 0);
+  const serverRate = [];
   function extras(a, key, b, size) {
     const start = b.pos;
     if (a.side) {
@@ -2422,6 +2461,12 @@ function decodeReplay(buffer, progress = () => {}) {
         a[key] = b.read(1);
         change(a, "stance", a.bIsProne ? 2 : a.bIsCrouched ? 1 : 0);
       } else if (key === "LeaningDirection" && size === 8) change(a, "lean", b.read(8));
+      else if (key === "bIsPlayingVoipHandAnim" && size === 1) change(a, "radio", b.read(1));
+    } else if (key === "CompressedPing" && size === 8) change(a, "ping", b.read(8) * 4);
+    else if (key === "NumFullyBuiltDeployables" && size === 32) change(a, "built", b.read(32));
+    else if (key === "ServerTickRate" && size === 32) {
+      const rate = real(b);
+      if (Number.isFinite(rate)) serverRate.push(ms, rate);
     } else if (key === "Magazines") magazines(a, b);
     else if (key === "ItemCount" && size === 32) change(a, "count", b.read(32));
     else if (key === "bReloading" && size === 1) change(a, "reload", b.read(1));
@@ -3168,7 +3213,9 @@ function decodeReplay(buffer, progress = () => {}) {
       } else if (
         label === "OwningTeam" ||
         label === "CapturingTeam" ||
-        label === "CapturePercent"
+        label === "CapturePercent" ||
+        label === "PlayerAdvantage" ||
+        label === "CapturePercentDelta"
       ) {
         if (!objectives.has(key))
           objectives.set(key, { id: key, name: a.name, actor: a.id });
@@ -3177,6 +3224,9 @@ function decodeReplay(buffer, progress = () => {}) {
         if (label === "CapturePercent" && n === 32) {
           const pct = real(q);
           if (Number.isFinite(pct)) history(zone, "progress", pct);
+        } else if (n === 32) {
+          const value = real(q);
+          if (Number.isFinite(value)) change(zone, label === "PlayerAdvantage" ? "advantage" : "pace", value);
         } else if (n === 8)
           history(
             zone,
@@ -3844,7 +3894,7 @@ function decodeReplay(buffer, progress = () => {}) {
   for (const a of actors.values()) {
     if (a.name !== "SQSquadState" || a.since == null) continue;
     const found = (named.get(a.founder) || []).filter((id) => actors.get(id).start <= a.since + 1000 && actors.get(id).end >= a.since);
-    squads[a.id] = { start: a.since, end: a.end, founder: found.length === 1 ? found[0] : undefined, locked: a.locked, command: a.command };
+    squads[a.id] = { start: a.since, end: a.end, founder: found.length === 1 ? found[0] : undefined, locked: a.locked, command: a.command, built: a.built };
   }
   const commanders = [...actors.values()].filter((a) => a.commander).map((a) => a.commander);
   const air = [];
@@ -4033,12 +4083,15 @@ function decodeReplay(buffer, progress = () => {}) {
       return [{ kind, ...rest, end, team, number, squad, fireteam: fireteam >= 0 ? fireteam : null }];
     }),
     partErrors,
+    server: new Float32Array(serverRate),
     guns: gunList(),
     weapons: [...actors.values()]
       .filter((a) => a.rounds || a.count)
       .map(({ id, name, start, end, holder = [], rounds, count, reload, sights }) => ({ id, name, start, end, holder, rounds, count, reload, sights })),
     spawns,
-    objectives: [...objectives.values()],
+    objectives: [...objectives.values()].filter((z) => z.owner || z.capturing || z.progress),
+    // Zones somebody stood in although nothing was captured. Their owner is not in the recording.
+    idleZones: [...objectives.values()].filter((z) => !z.owner && !z.capturing && !z.progress),
     shots, contacts, incompleteEffects, fireErrors,
     skippedHitInfo,
     scoreErrors,
@@ -4068,6 +4121,7 @@ function decodeReplay(buffer, progress = () => {}) {
             kit: a.kit,
             tally: a.tally,
             score: a.score,
+            ping: a.ping && new Float32Array(a.ping),
             restored: a.restored,
           },
         ]),
@@ -5043,6 +5097,7 @@ function resize() {
   drawTimeline();
   ticketChart();
 }
+const SLOW = 40;
 function drawTimeline() {
   if (!match) return;
   const d = devicePixelRatio || 1;
@@ -5053,6 +5108,15 @@ function drawTimeline() {
   mc.scale(d, d);
   $("ticks").replaceChildren(...Array.from({length:9},(_,i)=>make("span", clock(match.duration*i/8))));
   const w = marks.clientWidth;
+  // Stretches where the server fell below 40 updates a second.
+  const rate = match.server;
+  for (let i = 0; i < rate.length; i += 2)
+    if (rate[i + 1] < SLOW) {
+      mc.fillStyle = rate[i + 1] < SLOW / 2 ? "#ff5a5a" : "#f0b43c";
+      const x = (rate[i] / match.duration) * w,
+        until = Math.min(rate[i + 2] ?? rate[i], rate[i] + 15000);
+      mc.fillRect(x, 0, Math.max(2, (until / match.duration) * w - x), 3);
+    }
   if (!$("events").hidden) {
     for (const [ms, , type] of filtered) {
       const [color, h] = eventMarks[type];
@@ -5187,6 +5251,21 @@ function gameIcon(a, yaw, color) {
   stamp(role, 20);
   return true;
 }
+// Two arcs beside a squad leader who holds the radio.
+function radioWaves() {
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const [w, ink] of [[4.5, "#07191bcc"], [2, "#fff"]]) {
+    ctx.lineWidth = w;
+    ctx.strokeStyle = ink;
+    for (const r of [18, 23]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -1.2, -0.4);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 // Where guns point: on a vehicle relative to its hull, on the ground on their own base.
 let gunRows;
 const turn = (from, to, k) => from + (((to - from + 540) % 360) - 180) * k;
@@ -5241,6 +5320,11 @@ function gunFrame() {
     }
   ctx.restore();
 }
+// The game stores a ping of up to 1020 ms, anything above reads the same.
+function pingText(a) {
+  const ping = a.side && !(time > a.end) ? at(match.players[a.owner]?.ping) : null;
+  return ping == null ? "" : say("unit.ping", { n: ping >= 1020 ? "1020+" : ping });
+}
 let weaponsById;
 // What a soldier holds and does. The recording writes rounds twice a second, so they are close, not exact.
 function gearText(a) {
@@ -5268,6 +5352,7 @@ function gearText(a) {
     held && role(held) + (k >= 0 ? " " + say("unit.rounds", { n: rounds[k + 1], spare: rounds[k + 2] }) : held.count ? " " + say("unit.count", { n: at(held.count) ?? 0 }) : ""),
     held && at(held.reload) && say("unit.reload"),
     held && at(held.sights) && say("unit.sights"),
+    at(a.radio) && say("unit.radio"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -5389,6 +5474,7 @@ function paint() {
       ? new Set((crew.get(a.id) || []).map((r) => tracks.get(r.soldier)?.color))
       : null;
     const color = sides?.size === 1 ? [...sides][0] : a.color;
+    if (at(a.radio)) radioWaves();
     if (gameIcon(a, yaw, color)) {
       ctx.restore();
       crewBadge(a, sx, sy);
@@ -5448,6 +5534,10 @@ function paint() {
   $("seek").setAttribute("aria-valuetext", clock(time));
   $("seek").style.setProperty("--done", (100 * time) / match.duration + "%");
   $("time").textContent = clock(time) + " / " + clock(match.duration);
+  const rate = at(match.server);
+  $("server").hidden = rate == null;
+  $("server").textContent = rate == null ? "" : say("play.server", { n: Math.floor(rate) });
+  $("server").classList.toggle("slow", rate < SLOW);
   let left = 0,
     right = filtered.length;
   while (left < right) {
@@ -5900,6 +5990,7 @@ function panel(active) {
     // The switch stays on when the engine is destroyed.
     a.vehicle && at(a.engine) != null && !a.parts?.some((p) => p.kind === "engine" && at(p.hp) <= 0) && say(at(a.engine) ? "unit.engineOn" : "unit.engineOff"),
     active ? Math.round((active.yaw + 360) % 360) + "°" : say("unit.nowhere"),
+    pingText(a),
   ]
     .filter(Boolean)
     .join(", ");
@@ -7049,6 +7140,9 @@ function nameMachines() {
 function objectiveCards(box) {
   box.append(make("h4", say("zones.title", { n: match.objectives.length })));
   if (!match.objectives.length) box.append(make("p", say("zones.none")));
+  // Somebody stood in these, but they never changed hands and their owner is not recorded.
+  if (match.idleZones.length)
+    box.append(make("p", say("zones.idle", { names: match.idleZones.map(zoneLabel).join(", ") })));
   for (const zone of [...match.objectives].sort((a, b) =>
     a.name.localeCompare(b.name),
   )) {
@@ -7103,7 +7197,7 @@ function zoneSpot({ name }) {
 function zoneLabel(zone) {
   const plain = (z) => z.name.split("_UAID_")[0].replace(/_\d+$/, ""),
     // One place can have several zones. They are numbered in the order of their names.
-    same = match.objectives.filter((z) => plain(z) === plain(zone)).sort((a, b) => a.name.localeCompare(b.name));
+    same = [...match.objectives, ...match.idleZones].filter((z) => plain(z) === plain(zone)).sort((a, b) => a.name.localeCompare(b.name));
   return (
     plain(zone)
       .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -7121,6 +7215,11 @@ function teamLabel(n) {
       ? say("team.neutral")
       : sideIndex.get(n) || say("team.number", { number: n });
 }
+// More people of one side inside the zone. Without a team it is only a number.
+function lead(zone, team) {
+  const n = at(zone.advantage);
+  return n > 0 ? ", " + (team ? say("zones.lead", { n, team: teamLabel(team) }) : say("zones.leadOnly", { n })) : "";
+}
 function zoneFrame() {
   const update = !$("zones").hidden && zoneStamp !== time;
   if (update) zoneStamp = time;
@@ -7134,7 +7233,8 @@ function zoneFrame() {
       status.textContent =
         teamLabel(owner) +
         (cap ? " → " + teamLabel(cap) : "") +
-        (share == null ? "" : ", " + pct(share));
+        (share == null ? "" : ", " + pct(share)) +
+        lead(z, cap || owner);
       status.style.color = color;
       fill.style.background = teamColor(cap || owner);
       fill.style.width =

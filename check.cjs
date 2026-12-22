@@ -394,6 +394,14 @@ for (const path of process.argv.slice(2)) {
     if (process.env.SHOW) console.log("guns", off.length, "median", off[off.length >> 1]?.toFixed(2), "within 10", (off.filter((x) => x < 10).length / off.length).toFixed(3));
     if (off.length >= 30) assert(off[off.length >> 1] < 3, "Gun lines are off: " + off[off.length >> 1]);
   }
+  // Only the squad leader of that moment holds the radio, although nothing in the decoder says so.
+  for (const a of r.tracks)
+    for (let i = 0; i < (a.radio?.length || 0); i += 2)
+      if (a.radio[i + 1]) assert.equal(valueAt(r.leaders[valueAt(r.players[a.owner]?.squad, a.radio[i])], a.radio[i]), a.owner);
+  assert(r.server.every((v, i) => (i % 2 ? v > 0 && v < 200 : i === 0 || v > r.server[i - 2])));
+  for (const { ping } of Object.values(r.players)) assert(!ping || ping.every((v, i) => i % 2 === 0 || (v >= 0 && v <= 1020 && v % 4 === 0)));
+  for (const z of r.objectives) assert(!z.advantage || z.advantage.every((v, i) => i % 2 === 0 || (v >= 0 && Number.isInteger(v))), "Advantage");
+  assert(!r.idleZones.some((z) => z.owner || z.capturing || z.progress));
   let claimed = 0, sameSquad = 0;
   for (const ride of r.rides) {
     const claim = valueAt(byId.get(ride.vehicle)?.claim, ride.start + 500),

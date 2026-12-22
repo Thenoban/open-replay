@@ -291,6 +291,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
 #controls .quiet { padding: 9px 10px; font-family: var(--din); }
 #play { width: 52px; height: 38px; display: grid; place-items: center; padding: 0; }
 #time { margin: 0 14px; font: 18px var(--din); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#server { color: var(--soft); font: 14px var(--din); font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 10px; }
+#server.slow { color: #f0b43c; }
 #layerToggle { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 #layers { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 4; width: min(400px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 36px #0008; }
 #layers b { grid-column: 1 / -1; font: 600 16px var(--din); margin-bottom: 4px; }
@@ -324,6 +326,8 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   body:not(.wide):has(#info:not([hidden])) #viewer { grid-template-rows: minmax(150px, 1fr) minmax(250px, 56%) auto; }
   #info { max-height: 38%; padding: 10px 14px; }
   footer { padding: 6px 10px 8px; }
+  /* The marked stretches of the timeline stay. */
+  #server { display: none; }
   #keyMoments { height: 22px; }
   #keyMoments .zone, #keyMoments .second { display: none; }
 }

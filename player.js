@@ -244,6 +244,7 @@ function resize() {
   drawTimeline();
   ticketChart();
 }
+const SLOW = 40;
 function drawTimeline() {
   if (!match) return;
   const d = devicePixelRatio || 1;
@@ -254,6 +255,15 @@ function drawTimeline() {
   mc.scale(d, d);
   $("ticks").replaceChildren(...Array.from({length:9},(_,i)=>make("span", clock(match.duration*i/8))));
   const w = marks.clientWidth;
+  // Stretches where the server fell below 40 updates a second.
+  const rate = match.server;
+  for (let i = 0; i < rate.length; i += 2)
+    if (rate[i + 1] < SLOW) {
+      mc.fillStyle = rate[i + 1] < SLOW / 2 ? "#ff5a5a" : "#f0b43c";
+      const x = (rate[i] / match.duration) * w,
+        until = Math.min(rate[i + 2] ?? rate[i], rate[i] + 15000);
+      mc.fillRect(x, 0, Math.max(2, (until / match.duration) * w - x), 3);
+    }
   if (!$("events").hidden) {
     for (const [ms, , type] of filtered) {
       const [color, h] = eventMarks[type];
@@ -388,6 +398,21 @@ function gameIcon(a, yaw, color) {
   stamp(role, 20);
   return true;
 }
+// Two arcs beside a squad leader who holds the radio.
+function radioWaves() {
+  ctx.save();
+  ctx.lineCap = "round";
+  for (const [w, ink] of [[4.5, "#07191bcc"], [2, "#fff"]]) {
+    ctx.lineWidth = w;
+    ctx.strokeStyle = ink;
+    for (const r of [18, 23]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -1.2, -0.4);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 // Where guns point: on a vehicle relative to its hull, on the ground on their own base.
 let gunRows;
 const turn = (from, to, k) => from + (((to - from + 540) % 360) - 180) * k;
@@ -442,6 +467,11 @@ function gunFrame() {
     }
   ctx.restore();
 }
+// The game stores a ping of up to 1020 ms, anything above reads the same.
+function pingText(a) {
+  const ping = a.side && !(time > a.end) ? at(match.players[a.owner]?.ping) : null;
+  return ping == null ? "" : say("unit.ping", { n: ping >= 1020 ? "1020+" : ping });
+}
 let weaponsById;
 // What a soldier holds and does. The recording writes rounds twice a second, so they are close, not exact.
 function gearText(a) {
@@ -469,6 +499,7 @@ function gearText(a) {
     held && role(held) + (k >= 0 ? " " + say("unit.rounds", { n: rounds[k + 1], spare: rounds[k + 2] }) : held.count ? " " + say("unit.count", { n: at(held.count) ?? 0 }) : ""),
     held && at(held.reload) && say("unit.reload"),
     held && at(held.sights) && say("unit.sights"),
+    at(a.radio) && say("unit.radio"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -590,6 +621,7 @@ function paint() {
       ? new Set((crew.get(a.id) || []).map((r) => tracks.get(r.soldier)?.color))
       : null;
     const color = sides?.size === 1 ? [...sides][0] : a.color;
+    if (at(a.radio)) radioWaves();
     if (gameIcon(a, yaw, color)) {
       ctx.restore();
       crewBadge(a, sx, sy);
@@ -649,6 +681,10 @@ function paint() {
   $("seek").setAttribute("aria-valuetext", clock(time));
   $("seek").style.setProperty("--done", (100 * time) / match.duration + "%");
   $("time").textContent = clock(time) + " / " + clock(match.duration);
+  const rate = at(match.server);
+  $("server").hidden = rate == null;
+  $("server").textContent = rate == null ? "" : say("play.server", { n: Math.floor(rate) });
+  $("server").classList.toggle("slow", rate < SLOW);
   let left = 0,
     right = filtered.length;
   while (left < right) {
@@ -1101,6 +1137,7 @@ function panel(active) {
     // The switch stays on when the engine is destroyed.
     a.vehicle && at(a.engine) != null && !a.parts?.some((p) => p.kind === "engine" && at(p.hp) <= 0) && say(at(a.engine) ? "unit.engineOn" : "unit.engineOff"),
     active ? Math.round((active.yaw + 360) % 360) + "°" : say("unit.nowhere"),
+    pingText(a),
   ]
     .filter(Boolean)
     .join(", ");
@@ -2250,6 +2287,9 @@ function nameMachines() {
 function objectiveCards(box) {
   box.append(make("h4", say("zones.title", { n: match.objectives.length })));
   if (!match.objectives.length) box.append(make("p", say("zones.none")));
+  // Somebody stood in these, but they never changed hands and their owner is not recorded.
+  if (match.idleZones.length)
+    box.append(make("p", say("zones.idle", { names: match.idleZones.map(zoneLabel).join(", ") })));
   for (const zone of [...match.objectives].sort((a, b) =>
     a.name.localeCompare(b.name),
   )) {
@@ -2304,7 +2344,7 @@ function zoneSpot({ name }) {
 function zoneLabel(zone) {
   const plain = (z) => z.name.split("_UAID_")[0].replace(/_\d+$/, ""),
     // One place can have several zones. They are numbered in the order of their names.
-    same = match.objectives.filter((z) => plain(z) === plain(zone)).sort((a, b) => a.name.localeCompare(b.name));
+    same = [...match.objectives, ...match.idleZones].filter((z) => plain(z) === plain(zone)).sort((a, b) => a.name.localeCompare(b.name));
   return (
     plain(zone)
       .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -2322,6 +2362,11 @@ function teamLabel(n) {
       ? say("team.neutral")
       : sideIndex.get(n) || say("team.number", { number: n });
 }
+// More people of one side inside the zone. Without a team it is only a number.
+function lead(zone, team) {
+  const n = at(zone.advantage);
+  return n > 0 ? ", " + (team ? say("zones.lead", { n, team: teamLabel(team) }) : say("zones.leadOnly", { n })) : "";
+}
 function zoneFrame() {
   const update = !$("zones").hidden && zoneStamp !== time;
   if (update) zoneStamp = time;
@@ -2335,7 +2380,8 @@ function zoneFrame() {
       status.textContent =
         teamLabel(owner) +
         (cap ? " → " + teamLabel(cap) : "") +
-        (share == null ? "" : ", " + pct(share));
+        (share == null ? "" : ", " + pct(share)) +
+        lead(z, cap || owner);
       status.style.color = color;
       fill.style.background = teamColor(cap || owner);
       fill.style.width =

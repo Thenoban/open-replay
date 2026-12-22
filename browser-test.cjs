@@ -350,6 +350,28 @@ const { chromium } = require("playwright-core"),
         return out;
       });
       assert(gear.rounds && gear.prone && gear.load && !gear.zero, JSON.stringify(gear));
+      // Server rate, ping, lead in a zone and the radio, each against the recorded value.
+      const extra = await page.evaluate(() => {
+        const before = time, kept = selected, out = {};
+        const shown = (t, a) => { time = t; selected = a || null; paint(); };
+        const i = match.server.findIndex((v, k) => k % 2 && k > 1);
+        shown(match.server[i - 1] + 1);
+        out.server = $("server").textContent === "Sunucu " + Math.floor(match.server[i]) && $("server").classList.contains("slow") === match.server[i] < 40;
+        for (const a of tracks.values()) {
+          const ping = match.players[a.owner]?.ping, k = a.radio?.indexOf(1, 1);
+          const j = ping ? ping.findIndex((t, n) => n % 2 === 0 && t > a.points[0] && t < a.end) : -1;
+          if (!out.ping && a.side && j >= 0) {
+            shown(ping[j], a);
+            out.ping = $("health").textContent.endsWith("Ping " + (ping[j + 1] >= 1020 ? "1020+" : ping[j + 1]) + " ms");
+          }
+          if (!out.radio && k % 2 === 1) { shown(a.radio[k - 1], a); out.radio = $("gear").textContent.endsWith("Telsizi kullanıyor"); }
+        }
+        time = 5;
+        out.lead = [[{ advantage: [0, 3] }, 0], [{ advantage: [0, 0] }, 1], [{}, 1]].map((x) => lead(...x)).join("|");
+        shown(before, kept);
+        return out;
+      });
+      assert.deepEqual(extra, { server: true, ping: true, radio: true, lead: ", 3 kişi üstünlük||" });
       const wanted = await page.evaluate(() => [...new Set([...Object.values(markIcons), ...match.marks.map((m) => markLook(m).icon)].filter(Boolean))]);
       for (const name of wanted) assert(require("node:fs").existsSync(path.join(__dirname, "assets/icons", name + ".webp")), "Missing icon " + name);
       // Each kind of mark follows its own switch, and the radio range has one too.

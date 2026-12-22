@@ -252,3 +252,12 @@ Ekrana eklenmeyen bulgular:
 - Araçta taşınan inşaat ve mühimmat miktarı gösterilir.
 - HAB'ın açık olup olmadığı artık kendi doğuş noktasından okunur (`match.spawns`). Yeniden kurulan HAB'ın her kuruluşta yeni bir doğuş noktası olur. Kapalı HAB kesikli çizilir. Rally kapalıyken de kesiklidir, yakından bakınca sonraki dalgaya kalan saniye yazar.
 - Dosya sınırı 1 GiB. Bit konumları veri parçasının başından sayılır, dosyanın başından sayılsaydı 512 MiB'ta taşardı. Araya boş parça konarak 663 MB yapılan kayıt, küçük hâliyle aynı sonucu verdi.
+
+## Sunucu hızı, ping, bayraktaki üstünlük ve telsiz
+
+- `match.server`: sunucunun saniyedeki güncelleme sayısı, 10 saniyede bir. Sayacın yanında yazar, zaman çizgisinde 40'ın altı sarı, 20'nin altı kırmızıdır. İki maçta ortalama ve en düşük değer sunucu günlüğüyle aynıdır.
+- `match.players[].ping`: 4 ms adımlı, en çok 1020 yazılır. Ayrı bir kaynakla sınanmadı.
+- `objectives[].advantage`: bayrakta kaç kişi üstün olunduğu. Takım kayıtta yazmaz, alan takım ya da sahibi olarak yorumlanır. Üç kayıtta bayrağın 90 metre çevresindeki askerler sayıldı: takımı belli ve sayıca fark bulunan 727 örneğin 724'ünde aynı takım öndeydi. Takım belli değilse yalnız sayı yazılır.
+- `match.idleZones`: içinde asker durmuş ama el değiştirmemiş bayraklar. Sahipleri kayıtta yoktur, panelde böyle söylenir ve haritada çizilmez.
+- Asker izindeki `radio`: elini telsize götürme hareketi. Altı kayıtta 4699 kullanımın hepsi o anki manga lideriniydi. Ses ve kanal kayıtta yoktur.
+- `squads[].built` gösterilmez, hangi yapıları saydığı bilinmiyor.

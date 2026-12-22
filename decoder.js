@@ -252,6 +252,7 @@ function decodeReplay(buffer, progress = () => {}) {
   // The game writes some moments in seconds of its own clock.
   let clock = null;
   const moment = (seconds) => (clock && seconds > 0 ? Math.round(ms + (seconds - clock[1]) * 1000 - (ms - clock[0])) : 0);
+  const serverRate = [];
   function extras(a, key, b, size) {
     const start = b.pos;
     if (a.side) {
@@ -264,6 +265,12 @@ function decodeReplay(buffer, progress = () => {}) {
         a[key] = b.read(1);
         change(a, "stance", a.bIsProne ? 2 : a.bIsCrouched ? 1 : 0);
       } else if (key === "LeaningDirection" && size === 8) change(a, "lean", b.read(8));
+      else if (key === "bIsPlayingVoipHandAnim" && size === 1) change(a, "radio", b.read(1));
+    } else if (key === "CompressedPing" && size === 8) change(a, "ping", b.read(8) * 4);
+    else if (key === "NumFullyBuiltDeployables" && size === 32) change(a, "built", b.read(32));
+    else if (key === "ServerTickRate" && size === 32) {
+      const rate = real(b);
+      if (Number.isFinite(rate)) serverRate.push(ms, rate);
     } else if (key === "Magazines") magazines(a, b);
     else if (key === "ItemCount" && size === 32) change(a, "count", b.read(32));
     else if (key === "bReloading" && size === 1) change(a, "reload", b.read(1));
@@ -1010,7 +1017,9 @@ function decodeReplay(buffer, progress = () => {}) {
       } else if (
         label === "OwningTeam" ||
         label === "CapturingTeam" ||
-        label === "CapturePercent"
+        label === "CapturePercent" ||
+        label === "PlayerAdvantage" ||
+        label === "CapturePercentDelta"
       ) {
         if (!objectives.has(key))
           objectives.set(key, { id: key, name: a.name, actor: a.id });
@@ -1019,6 +1028,9 @@ function decodeReplay(buffer, progress = () => {}) {
         if (label === "CapturePercent" && n === 32) {
           const pct = real(q);
           if (Number.isFinite(pct)) history(zone, "progress", pct);
+        } else if (n === 32) {
+          const value = real(q);
+          if (Number.isFinite(value)) change(zone, label === "PlayerAdvantage" ? "advantage" : "pace", value);
         } else if (n === 8)
           history(
             zone,
@@ -1686,7 +1698,7 @@ function decodeReplay(buffer, progress = () => {}) {
   for (const a of actors.values()) {
     if (a.name !== "SQSquadState" || a.since == null) continue;
     const found = (named.get(a.founder) || []).filter((id) => actors.get(id).start <= a.since + 1000 && actors.get(id).end >= a.since);
-    squads[a.id] = { start: a.since, end: a.end, founder: found.length === 1 ? found[0] : undefined, locked: a.locked, command: a.command };
+    squads[a.id] = { start: a.since, end: a.end, founder: found.length === 1 ? found[0] : undefined, locked: a.locked, command: a.command, built: a.built };
   }
   const commanders = [...actors.values()].filter((a) => a.commander).map((a) => a.commander);
   const air = [];
@@ -1875,12 +1887,15 @@ function decodeReplay(buffer, progress = () => {}) {
       return [{ kind, ...rest, end, team, number, squad, fireteam: fireteam >= 0 ? fireteam : null }];
     }),
     partErrors,
+    server: new Float32Array(serverRate),
     guns: gunList(),
     weapons: [...actors.values()]
       .filter((a) => a.rounds || a.count)
       .map(({ id, name, start, end, holder = [], rounds, count, reload, sights }) => ({ id, name, start, end, holder, rounds, count, reload, sights })),
     spawns,
-    objectives: [...objectives.values()],
+    objectives: [...objectives.values()].filter((z) => z.owner || z.capturing || z.progress),
+    // Zones somebody stood in although nothing was captured. Their owner is not in the recording.
+    idleZones: [...objectives.values()].filter((z) => !z.owner && !z.capturing && !z.progress),
     shots, contacts, incompleteEffects, fireErrors,
     skippedHitInfo,
     scoreErrors,
@@ -1910,6 +1925,7 @@ function decodeReplay(buffer, progress = () => {}) {
             kit: a.kit,
             tally: a.tally,
             score: a.score,
+            ping: a.ping && new Float32Array(a.ping),
             restored: a.restored,
           },
         ]),
