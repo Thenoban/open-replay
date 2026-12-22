@@ -1,0 +1,377 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs"),
+  decode = require("./decoder.js"),
+  summarize = require("./summary.js");
+assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
+// Synthetic match: enemy, friendly, self and unattributed wounds stay separate.
+{
+  const line = (id, side, owner, x) => ({ id, side, owner,
+    points: Float64Array.from([0, x, 0, 0, 0, 0, 60000, x, 0, 0, 0, 0]) });
+  const tracks = [line(1, "A", 10, 0), line(2, "B", 20, 500), line(3, "B", 30, 900),
+    line(4, "A", 10, 90000), { id: 9, vehicle: true, points: new Float64Array(6) }];
+  const down = (ms, id, source) => [ms, id, "down", undefined, source && { source }];
+  const s = summarize({ tracks, sides: ["A", "B"], teams: { A: 100, B: 200 },
+    tickets: [[5, 200, 50], [0, 100, 50], [900, 100, 49], [950, 777, 3]],
+    objectives: [{ name: "Z", owner: [700, 1, 800, 0] }],
+    events: [down(60100, 2, 1), down(60200, 3, 4), down(60300, 3, 2), down(60400, 1, 1),
+      down(60500, 1), [60100, 2, "hit", 80, { source: 1 }], [60300, 3, "hit", 9, { source: 2 }],
+      [61000, 9, "lost"]] });
+  const row = (id) => { const p = s.players.find((x) => x.id === id);
+    return [p.side, p.wounded, p.downs, p.hits]; };
+  assert.deepEqual(row(10), ["A", 2, 2, 1]);
+  assert.deepEqual(row(20), ["B", 0, 1, 0]);
+  assert.deepEqual(row(30), ["B", 0, 2, 0]);
+  assert.deepEqual(s.wounds, { total: 5, enemy: 2, friendly: 1, self: 1, unknown: 1 });
+  assert.deepEqual(s.downs, { A: 2, B: 3 });
+  assert.deepEqual(s.tickets.A, [0, 50, 900, 49]);
+  assert.deepEqual(s.tickets.B, [5, 50]);
+  assert.deepEqual(s.final, { ms: null, scores: { A: 49, B: 50 }, winner: undefined });
+  const over = summarize({ tracks: [], sides: ["A", "B"], teams: { A: 1, B: 2 }, objectives: [], events: [],
+    tickets: [[0, 1, 9], [0, 2, 9], [50, 1, 0], [90, 2, 4]] });
+  assert.deepEqual(over.final, { ms: 50, scores: { A: 0, B: 9 }, winner: undefined });
+  // The announced result decides when nobody runs out of tickets.
+  const timed = summarize({ tracks: [], sides: ["A", "B"], teams: { A: 1, B: 2 }, objectives: [], events: [],
+    outcome: { ms: 60, team: 2, tickets: 8 }, totals: { 2: { kills: 3 } },
+    tickets: [[0, 1, 9], [0, 2, 9], [50, 1, 5], [90, 2, 4]] });
+  assert.deepEqual(timed.final, { ms: 60, scores: { A: 5, B: 8 }, winner: "B" });
+  assert.deepEqual(timed.totals, { A: {}, B: { kills: 3 } });
+  // After a reconnect only the newer state shows a score, without losing counters.
+  const back = summarize({ tracks: [line(1, "A", 10, 0), line(2, "A", 11, 0), line(3, "A", 12, 0)],
+    sides: ["A"], teams: {}, tickets: [], objectives: [], events: [], players: {
+      10: { tally: [5, { kills: 3, deaths: 4, wounds: 4, revives: 2 }] },
+      11: { restored: 10, score: [8, 70], tally: [8, { kills: 3, deaths: 4, wounds: 4 }, 9, { kills: 5, deaths: 4, wounds: 6 }] },
+      12: {} } });
+  const board = (id) => { const p = back.players.find((x) => x.id === id);
+    return [p.kills, p.deaths, p.wounds, p.revives, p.score]; };
+  assert.deepEqual(board(10), [null, null, null, null, null]);
+  assert.deepEqual(board(11), [5, 4, 6, 2, 70]);
+  assert.deepEqual(board(12), [0, 0, 0, 0, 0]);
+  const unset = summarize({ tracks: [], sides: ["A", "B"], teams: { A: 1, B: 2 }, objectives: [], events: [],
+    tickets: [[0, 1, 0], [5, 1, 9], [6, 2, 8]] });
+  assert.equal(unset.final.ms, null);
+  assert.equal(s.fights.length, 1);
+  assert.deepEqual([s.fights[0].start, s.fights[0].end, s.fights[0].count, s.fights[0].sides],
+    [60100, 60500, 5, { A: 2, B: 3 }]);
+  assert.deepEqual([s.fights[0].lost, s.fights[0].burst], [1, false]);
+  const truck = summarize({ tracks: [1, 2, 3, 4, 5].map((id) => line(id, "A", id * 10, id)),
+    sides: ["A", "B"], teams: {}, tickets: [], objectives: [],
+    events: [1, 2, 3, 4, 5].map((id) => down(1000 + id, id)) });
+  assert.equal(truck.fights[0].burst, true);
+  assert.deepEqual(s.moments.map((m) => [m.kind, m.ms]),
+    [["zone", 700], ["zone", 800], ["fight", 60100]]);
+  const empty = summarize({ tracks: [], sides: [], teams: {}, tickets: [], objectives: [], events: [] });
+  assert.deepEqual([empty.players, empty.fights, empty.moments], [[], [], []]);
+}
+// A HAB opens only when built, with a working radio, no pressure and no countdown.
+{
+  const { habState } = summarize;
+  const radio = { id: 1, marker: "FOB", start: 0, end: 900, spawning: [500, 0, 600, 1],
+    sieged: [300, 1, 400, 0], timer: [210, 5, 240, 0, 400, 5, 430, 0], bleeding: [850, 1] };
+  const hab = { id: 2, marker: "HAB", fob: 1, start: 100, end: 1000, spawn: 205, build: [150, 1, 200, 0, 700, 1] };
+  assert.deepEqual([50, 120, 160, 202, 207, 220, 250, 350, 410, 450, 550, 650, 750, 950, 1000].map((t) => habState(hab, radio, t)),
+    ["none", "building", "building", "waiting", "waiting", "waiting", "open", "sieged", "waiting", "open", "radio",
+      "open", "open", "radio", "none"]);
+  assert.equal(habState(hab, undefined, 250), "radio");
+  assert.equal(summarize.habOpened({ ...hab, spawn: 210 }, radio), 240);
+  assert.equal(summarize.habOpened({ ...hab, spawn: undefined }, radio), undefined);
+  const s = summarize({ tracks: [], sides: [], teams: {}, tickets: [], objectives: [], events: [], duration: 1000,
+    objects: [radio, hab, { id: 3, marker: "FOB", start: 0, end: 800 }, { id: 4, marker: "FOB", start: 0, end: 1000, bleeding: [990, 1] }] });
+  assert.deepEqual(s.bases.map((b) => [b.parts.length, b.ended, b.lost]), [[1, true, true], [0, true, false], [0, false, false]]);
+  assert.deepEqual(s.moments.map((m) => [m.kind, m.ms]), [["base", 800], ["base", 900]]);
+}
+const expected = {
+  2372649: [0, 730479, 190839, 45, 274, 24],
+  694746: [2, 311059, 35782, 23, 230, 12],
+  759873: [2, 349463, 28072, 27, 261, 13],
+};
+for (const path of process.argv.slice(2)) {
+  const data = fs.readFileSync(path),
+    buf = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+  const r = decode(buf);
+  const expectedFire = {
+    2372649: [21397,10523,1072,206,110],
+    694746: [6935,4067,55,170,125],
+    759873: [8577,5243,66,219,138],
+  };
+  const candidates = r.events.filter(e => e[4]?.candidate);
+  if (expectedFire[r.packets]) {
+    assert.deepEqual([r.shots.length, r.shots.filter(s => s.batch).length,
+      r.shots.filter(s => s.ref).length, candidates.length,
+      r.events.filter(e => e[4]?.candidates > 1).length], expectedFire[r.packets]);
+    assert.equal(r.fireErrors.invalid, 0);
+    assert(r.shots.every(s => s.origin?.every(Number.isFinite) &&
+      Math.abs(Math.hypot(...s.direction)-1) < 0.0005));
+  }
+  for (const [t,,, ,d] of candidates) {
+    const {shot, offset} = d.candidate;
+    assert(!shot.batch && shot.weapon === d.weapon && d.candidates === 1);
+    assert(shot.ms <= t && t - shot.ms <= 1000 && offset < 100);
+  }
+  assert(!r.events.some(e => e[4]?.candidates > 1 && e[4].candidate));
+  const expectedContacts = {
+    2372649: [1020,64,12297,6,569,1],
+    694746: [47,15,5412,0,494,0],
+    759873: [61,14,6834,0,667,0],
+  };
+  if (expectedContacts[r.packets]) {
+    const vehicles = new Set(r.tracks.filter(x => x.vehicle).map(x => x.id));
+    assert.deepEqual([r.contacts.length, r.contacts.filter(x => vehicles.has(x.target)).length,
+      r.shots.reduce((n,s) => n + (s.effects?.length || 0), 0), r.incompleteEffects,
+      r.events.filter(e => e[4]?.trace).length, r.events.filter(e => e[4]?.traceCount > 1).length],
+      expectedContacts[r.packets]);
+    assert.equal(r.fireErrors.partialImpact + r.fireErrors.unknownBatch, 0);
+    assert.equal(new Set(r.contacts.map(x => x.ref)).size, r.contacts.length);
+    for (const x of r.contacts) {
+      assert(x.shot && x.shot.ms <= x.ms && x.ref === x.shot.ref);
+      assert.equal(BigInt(x.ref).toString(), x.ref);
+    }
+  }
+  for (const [t, id,,,d] of r.events) {
+    if (!d?.trace) continue;
+    const {effect, index} = d.trace, x = effect.effects[index];
+    assert.equal(d.traceCount, 1);
+    assert.equal(effect.weapon, d.weapon);
+    assert.equal(x.target, id);
+    assert.deepEqual(x.position, d.hit);
+    assert.deepEqual(x.start, d.origin);
+    assert(!d.bone || x.bone === d.bone);
+    assert(Math.abs(t - effect.ms) <= 500);
+  }
+  const expectedV7 = {
+    2372649: [45,40,3216,30],
+    694746: [15,12,2239,34],
+    759873: [14,10,2927,57],
+  };
+  if (expectedV7[r.packets]) {
+    const poses = r.contacts.filter(x => x.vehiclePose);
+    for (const x of poses) {
+      assert(x.vehiclePose.age >= 0 && x.vehiclePose.xyz.every(Number.isFinite));
+    }
+    assert.deepEqual([poses.length, poses.filter(x => x.vehiclePose.age <= 250).length,
+      r.shots.flatMap(s => s.effects || []).filter(x => x?.secondary).length,
+      r.events.filter(e => e[4]?.trace?.index > 0).length], expectedV7[r.packets]);
+  }
+  const expectedV3 = {
+    2372649: [537, 114, 117, 63],
+    694746: [164, 40, 40, 54],
+    759873: [130, 42, 42, 63],
+  };
+  const byId = new Map(r.tracks.map((a) => [a.id, a]));
+  if (expectedV3[r.packets]) {
+    assert.deepEqual(
+      [
+        r.rides.length,
+        new Set(r.tracks.filter((a) => a.side).map((a) => a.player)).size,
+        Object.values(r.players).filter((p) => p.kit).length,
+        r.objects.filter((o) => o.marker !== "YP").length,
+      ],
+      expectedV3[r.packets],
+    );
+    assert(Object.values(r.seatErrors).every((n) => !n));
+    for (const seat of r.rides) {
+      assert(seat.start < seat.end);
+      assert.equal(byId.get(seat.soldier).player, seat.player);
+      assert(
+        r.players[seat.player].seat.some((v, i) => i % 2 && v === seat.seat),
+      );
+    }
+  }
+  // A wound is joined only to damage carried by the same actor update.
+  const downs = r.events.filter((e) => e[2] === "down");
+  const sum = summarize(r);
+  for (const [t, id, , n, d] of downs) {
+    assert.equal(n, undefined);
+    if (!d) continue;
+    if (d.tallied && !("causer" in d)) continue; // wound without a damage record
+    if (d.seated) assert(r.rides.some((x) => x.soldier === d.source && x.start <= t && t < x.end));
+    assert(r.events.some((e) => e[2] === "hit" && e[0] === t && e[1] === id &&
+      e[4].source === d.source && e[4].causer === d.causer && e[4].bone === d.bone));
+  }
+  assert.equal(sum.wounds.total, downs.length);
+  assert.equal(sum.wounds.enemy + sum.wounds.friendly + sum.wounds.self + sum.wounds.unknown, downs.length);
+  assert.equal(sum.players.reduce((k, p) => k + p.wounded, 0) + sum.unowned.wounded, sum.wounds.enemy);
+  assert.equal(sum.players.reduce((k, p) => k + p.downs, 0) + sum.unowned.downs, downs.length);
+  // history() keeps repeats, so prove that every wound flag follows a cleared one.
+  for (const { wounds: w = [] } of r.tracks)
+    for (let i = 3; i < w.length; i += 2) assert(!(w[i] && w[i - 2]), "Repeated wound flag");
+  // Sources read from the recording itself, before the score counters are used.
+  const direct = downs.filter((e) => e[4] && !e[4].tallied);
+  const expectedV8 = {
+    2372649: [334, 326, 281, 312, 8, 254, 114, 33, 253],
+    694746: [255, 251, 250, 251, 8, 246, 40, 14, 142],
+    759873: [314, 308, 308, 311, 8, 304, 42, 14, 94],
+  };
+  if (expectedV8[r.packets])
+    assert.deepEqual([downs.length, downs.filter((e) => e[4] && "causer" in e[4]).length,
+      direct.filter((e) => e[4].source).length,
+      sum.placed, sum.fights.length,
+      sum.wounds.enemy - downs.filter((e) => e[4]?.tallied).length, sum.players.length,
+      downs.filter((e) => e[4]?.seated).length, Math.max(...Object.values(sum.final.scores))], expectedV8[r.packets]);
+  // The scoreboard must agree with the totals the game keeps per team.
+  assert.equal(r.scoreErrors.invalid, 0);
+  const everyone = (key) => sum.players.reduce((n, p) => n + (p[key] || 0), 0);
+  const byTeam = (key) => Object.values(sum.totals).reduce((n, t) => n + (t[key] || 0), 0);
+  for (const [t, id, type, , d] of r.events) {
+    if (!d?.tallied) continue;
+    const a = byId.get(id), b = byId.get(d.source);
+    assert(a.player !== b.player && (a.side === b.side) === (type === "up"));
+    const key = { up: "revives", dead: "kills" }[type] || "wounds", rows = r.players[b.player].tally;
+    assert(rows.some((v, i) => i % 2 === 0 && v >= t - 150 && v <= t + 1100 &&
+      rows[i + 1][key] > (rows[i - 1]?.[key] || 0)));
+  }
+  const count = (type, test = () => true) => r.events.filter((e) => e[2] === type && test(e[4])).length;
+  // score rows, kills, deaths, wounds, revives | deaths, killers, revives, medics, new wound sources
+  const expectedV10 = {
+    2372649: [6898, 236, 260, 323, 80, 273, 198, 80, 80, 47],
+    694746: [2370, 191, 192, 255, 54, 195, 163, 54, 54, 4],
+    759873: [3146, 237, 238, 318, 67, 240, 201, 67, 65, 6],
+  };
+  // Deaths credited to the last wounder: same soldier, no revive in between, never the victim.
+  for (const [t, id, , , d] of r.events.filter((e) => e[2] === "dead" && e[4]?.wounder)) {
+    const last = r.events.filter((e) => e[1] === id && e[0] <= t && ["down", "up"].includes(e[2])).sort((a, b) => a[0] - b[0]).at(-1);
+    assert(last[2] === "down" && last[4].source === d.source && !d.tallied);
+    assert.notEqual(byId.get(id).player, byId.get(d.source).player);
+  }
+  // The game leaves deaths caused by a teammate out of the counter, and only those.
+  const taken = new Set(), left = { mate: 0, foe: 0 };
+  let mateCounted = 0;
+  for (const [t, id, , , d] of r.events.filter((e) => e[2] === "dead").sort((a, b) => a[0] - b[0])) {
+    const a = byId.get(id), rows = r.players[a.player]?.tally;
+    if (!rows || !d?.source) continue;
+    let i = 0;
+    for (; i < rows.length; i += 2)
+      if (rows[i] >= t - 150 && rows[i] <= t + 1500 && !taken.has(rows[i + 1]) &&
+        (rows[i + 1].deaths || 0) > (rows[i - 1]?.deaths || 0)) break;
+    const mate = byId.get(d.source).side === a.side;
+    if (i >= rows.length) left[mate ? "mate" : "foe"]++;
+    else {
+      taken.add(rows[i + 1]);
+      if (mate) mateCounted++;
+    }
+  }
+  // Ended radios: [shovel steps, certain diggers, players only near, shooters, other losses]
+  const downed = sum.bases.filter((b) => b.ended).map(({ takedown: k }) =>
+    [k.steps, k.dug.filter((x) => x.sure).length, k.dug.filter((x) => !x.sure).length, k.shot.length, k.unknown].join());
+  const expectedV13 = {
+    2372649: [10, 0, 0, ["0,0,0,1,6", "48,1,3,0,1", "46,1,2,0,0", "46,2,4,0,1", "48,0,6,0,1", "48,1,2,0,1"]],
+    694746: [2, 0, 0, ["46,1,0,0,0"]],
+    759873: [3, 0, 0, ["23,1,0,0,0", "44,2,0,0,2", "8,1,0,0,1"]],
+  };
+  if (expectedV13[r.packets]) {
+    assert.deepEqual([left.mate, left.foe, mateCounted, downed], expectedV13[r.packets]);
+  }
+  const expectedV12 = { 2372649: 47, 694746: 30, 759873: 39 };
+  if (expectedV12[r.packets]) assert.equal(count("dead", (d) => d?.wounder), expectedV12[r.packets]);
+  if (expectedV10[r.packets]) {
+    assert.deepEqual([r.scoreErrors.rows, everyone("kills"), everyone("deaths"), everyone("wounds"),
+      everyone("revives"), count("dead"), count("dead", (d) => d?.tallied), count("up"), count("up", Boolean),
+      count("down", (d) => d?.tallied)], expectedV10[r.packets]);
+    for (const key of ["kills", "wounds", "revives"]) assert.equal(everyone(key), byTeam(key));
+    assert(byTeam("deaths") - everyone("deaths") <= 1);
+    assert.equal(r.outcome.tickets, sum.final.scores[sum.final.winner]);
+    assert.equal(r.teams[sum.final.winner], r.outcome.team);
+  }
+  // Structures and vehicle claims, tested against data they are not derived from.
+  const { habState, valueAt } = summarize;
+  const radios = new Map(sum.bases.map((b) => [b.radio.id, b.radio]));
+  const born = {};
+  for (const hab of r.objects.filter((o) => o.marker === "HAB"))
+    for (const { side, points: p } of r.tracks)
+      if (side && p[0] >= 60000 && Math.hypot(p[1] - hab.x, p[2] - hab.y) < 1500 && Math.abs(p[3] - hab.z) < 1000) {
+        const k = habState(hab, radios.get(hab.fob), p[0]);
+        born[k] = (born[k] || 0) + 1;
+      }
+  let claimed = 0, sameSquad = 0;
+  for (const ride of r.rides) {
+    const claim = valueAt(byId.get(ride.vehicle)?.claim, ride.start + 500),
+      squad = valueAt(r.players[ride.player].squad, ride.start + 500);
+    if (!claim || !squad) continue;
+    assert.equal(r.teamIds[claim], r.teamIds[squad]);
+    claimed++;
+    if (claim === squad) sameSquad++;
+  }
+  // Losing a radio costs 20 tickets, removing one costs none.
+  for (const { radio, ended, lost } of sum.bases) {
+    const series = sum.tickets[radio.side] || [];
+    const cost = series.some((v, i) => i > 1 && i % 2 === 0 && Math.abs(v - radio.end) < 2500 &&
+      series[i - 1] - series[i + 1] === 20);
+    if (ended && expected[r.packets]) assert.equal(cost, lost);
+  }
+  for (const o of r.objects) {
+    if (!expected[r.packets]) break;
+    if (o.fob) assert(o.by && o.side && radios.has(o.fob));
+    if (o.marker === "RP") assert(r.squadNumbers[o.squad] && r.teamIds[o.squad]);
+  }
+  const expectedV11 = {
+    2372649: [10, 3, 3, 43, { open: 102 }, 534, 445],
+    694746: [3, 1, 0, 5, { open: 30 }, 164, 148],
+    759873: [4, 3, 0, 5, { open: 87 }, 130, 119],
+  };
+  if (expectedV11[r.packets])
+    assert.deepEqual([sum.bases.length, sum.bases.filter((b) => b.lost).length,
+      sum.bases.filter((b) => b.ended && !b.lost).length,
+      r.objects.filter((o) => o.marker === "YP").length, born, claimed, sameSquad], expectedV11[r.packets]);
+  if (process.env.SHOW_SUMMARY)
+    console.log(sum.wounds, sum.unowned, sum.downs, sum.fights, sum.players.length, sum.players.slice(0, 4));
+  const flight = r.tracks.filter((a) => a.air);
+  const totals = [
+    r.objectives.length,
+    r.objectives.reduce((n, z) => n + z.progress.length / 2, 0),
+    r.objectives.reduce((n, z) => n + z.owner.length / 2, 0),
+  ];
+  const expectedZones = {
+    2372649: [7, 1173, 11],
+    694746: [4, 999, 7],
+    759873: [3, 1120, 11],
+  };
+  if (expectedZones[r.packets]) {
+    assert.equal(r.objectiveErrors.invalid, 0);
+    assert.deepEqual(totals, expectedZones[r.packets]);
+    assert.equal(flight.length, r.layout === 0 ? 6 : 0);
+    assert.equal(
+      flight.reduce((sum, a) => sum + a.points.length / 6, 0),
+      r.layout === 0 ? 23346 : 0,
+    );
+    for (const a of flight) {
+      assert.equal(a.points.length / 6, a.flight.length / 5);
+      assert(a.flight.every(Number.isFinite));
+    }
+  }
+  const soldiers = r.tracks
+    .filter((t) => t.side)
+    .reduce((sum, t) => sum + t.points.length / 6, 0);
+  const result = [
+    r.layout,
+    soldiers,
+    r.samples - soldiers,
+    r.tracks.filter((t) => t.vehicle).length,
+    r.tickets.length,
+    r.events.filter((e) => e[2] === "lost").length,
+  ];
+  assert(
+    r.tracks.every(
+      (t) => t.points.length % 6 === 0 && t.points.every(Number.isFinite),
+    ),
+  );
+  if (expected[r.packets]) assert.deepEqual(result, expected[r.packets]);
+  const expectedDetails = {
+    2372649: [939, 586, 161],
+    694746: [578, 495, 34],
+    759873: [732, 669, 38],
+  };
+  const hits = r.events.filter((e) => e[2] === "hit");
+  if (expectedDetails[r.packets]) {
+    assert.deepEqual(
+      [
+        hits.length,
+        hits.filter((e) => e[4].bone).length,
+        hits.filter((e) => e[4].center).length,
+      ],
+      expectedDetails[r.packets],
+    );
+    assert.equal(r.skippedHitInfo, 0);
+  }
+  assert.throws(() => decode(buf.slice(0, Math.floor(buf.byteLength / 2))));
+  console.log(r.layer, r.packets, result);
+}
+console.log("PASS");

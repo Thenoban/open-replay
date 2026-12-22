@@ -1,0 +1,33 @@
+# Open Replay
+
+Squad maçını tarayıcıda, 2B harita üzerinde yeniden izle. Open Replay, oyunun kaydettiği `.replay` dosyasını okur. Kimin nereden geldiğini, çatışmaların nerede çıktığını ve maçın ne zaman döndüğünü gösterir.
+
+**[Oynatıcıyı aç](https://thenoban.github.io/open-replay/?lang=tr)**
+
+[English](../README.md) | [Deutsch](README.de.md) | [Русский](README.ru.md)
+
+![Maç sırasında oynatıcı: harita, biletler, önemli anlar ve zaman çizgisi](player.png)
+
+## Kullanım
+
+1. Kaydını bul. Windows'ta oyun kayıtları `%LOCALAPPDATA%\SquadGame\Saved\Demos` klasörüne yazar.
+2. Sayfayı aç, dosyayı seç ya da sayfaya bırak. Okuma birkaç saniye sürer.
+3. Bir önemli ana tıkla ya da haritada bir asker seçip takip et.
+
+İnternetsiz kullanım için [`OpenReplay.html`](../OpenReplay.html) dosyasını indirip aç. Oynatıcının tamamı bu tek dosyadadır.
+
+## Gizlilik
+
+Dosya tarayıcında okunur, hiçbir yere yüklenmez. Hesap ve izleme yoktur. Sayfa yalnız seçtiğin dili saklar. Oyuncu adları, Katmanlar menüsünden açana kadar gizlidir.
+
+## Sınırlar
+
+- Yalnız Squad 10.7.1 kayıtları açılır.
+- Üç kayıtla sınandı: biri Tallil Outskirts, ikisi modlu bir Gorodok katmanı. Başka harita ve modlar denenmedi.
+- Windows'ta Chrome ile sınandı. Dosya en çok 512 MiB olabilir.
+- Harita görüntüsü içermez, çünkü görüntüler oyuna aittir. Tallil ve Gorodok için kendi harita görüntünü yükleyebilirsin.
+- Bazı değerler tahmindir ve ekranda öyle yazar. Sonuçları tek başına ban kanıtı olarak kullanma.
+
+Yöntem ve ölçümler [teknik notlarda](teknik-notlar.tr.md). Dil ekleme ve geliştirme bilgisi [İngilizce sayfada](../README.md#add-a-language).
+
+[MIT](../LICENSE) lisanslıdır. Bağımsız bir topluluk projesidir, Offworld Industries ile bağlantısı yoktur.

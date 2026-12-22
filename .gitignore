@@ -1,0 +1,7 @@
+*.replay
+*.sqlite
+node_modules/
+*.zip
+*.csv
+*.gz
+.env*

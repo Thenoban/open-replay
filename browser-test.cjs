@@ -1,0 +1,523 @@
+const { chromium } = require("playwright-core"),
+  assert = require("node:assert/strict"),
+  path = require("node:path"),
+  { pathToFileURL } = require("node:url");
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+      locale: "tr-TR",
+    });
+    const errors = [],
+      remote = [];
+    page.on("request", (req) => {
+      if (/^https?:/.test(req.url())) remote.push(req.url());
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") console.error(m.text());
+    });
+    const home = pathToFileURL(path.resolve(process.argv[2])).href;
+    // Browser language first, then the link, then the saved choice. Unknown ones give English.
+    const heading = () => page.locator("h1").textContent();
+    await page.goto(home + "?lang=xx");
+    assert.match(await heading(), /yeniden izle/);
+    await page.goto(home + "?lang=de");
+    assert.match(await heading(), /noch einmal/);
+    // A choice in the menu beats the link, also after a reload.
+    await page.locator("#language").selectOption("en");
+    await page.reload();
+    assert.match(await heading(), /Watch your Squad match/);
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(home);
+    assert.match(await heading(), /yeniden izle/);
+    await page.locator("#language").selectOption("ru");
+    assert.match(await heading(), /Пересмотрите/);
+    assert.equal(await page.locator("html").getAttribute("lang"), "ru");
+    await page.reload();
+    assert.match(await heading(), /Пересмотрите/);
+    await page.locator("#language").selectOption("tr");
+    // Every language fits a phone, and blocked storage does not stop the page.
+    const phone = await browser.newContext({ viewport: { width: 390, height: 760 }, locale: "pt-BR" });
+    await phone.addInitScript(() =>
+      Object.defineProperty(window, "localStorage", { get() { throw new DOMException("blocked", "SecurityError"); } }));
+    const small = await phone.newPage();
+    small.on("pageerror", (e) => errors.push("phone: " + e.message));
+    await small.goto(home);
+    assert.match(await small.locator("h1").textContent(), /Watch your Squad match/);
+    for (const code of ["tr", "en", "de", "ru"]) {
+      await small.locator("#language").selectOption(code);
+      assert(await small.evaluate(() => document.documentElement.scrollWidth <= 390), code + " overflows");
+      assert(!(await small.locator("body").innerText()).match(/\b(ui|home|guide|error)\.\w/), code + " shows a key");
+    }
+    await phone.close();
+    await page.locator("#help").click();
+    assert(await page.locator("#guide").isVisible());
+    await page.locator("#closeHelp").click();
+    await page.locator("#previewPlay").click();
+    await page.waitForFunction(() => Number(document.querySelector("#previewSeek").value)>22.1);
+    await page.locator("#previewPlay").click();
+    const file = page.locator("#file");
+    await file.setInputFiles({
+      name: "bad.replay",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.alloc(90),
+    });
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#status").textContent.includes("v7 kapsayıcı"),
+      null,
+      { timeout: 5000 },
+    );
+    await page.locator("#language").selectOption("en");
+    assert.match(await page.locator("#status").textContent(), /not a Squad replay/);
+    await page.locator("#language").selectOption("tr");
+    for (const f of process.argv.slice(3)) {
+      await file.setInputFiles(f);
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("#viewer").hidden ||
+          (!document.querySelector("#select").hidden &&
+            document.querySelector("#status").textContent),
+        null,
+        { timeout: 30000 },
+      );
+      assert.equal(await page.locator("#status").textContent(), "");
+      await page.locator("#play").click();
+      await page.locator("#seek").evaluate((el) => {
+        el.value = el.max * 0.51;
+        el.dispatchEvent(new Event("input"));
+      });
+      await page.waitForFunction(() => !window.localMaps || terrain?.complete);
+      assert(await page.locator("#overview").isVisible());
+      const sum = await page.evaluate(() => ({
+        last: match.sides.map((s) => String(overview.final.scores[s])),
+        fights: overview.fights.length, moments: overview.moments.length,
+        players: overview.players.length,
+        aliases: Object.values(match.players).map((p) => p.alias).filter((n) => n?.length > 3),
+      }));
+      assert.deepEqual(await page.locator("#score b").allTextContents(), sum.last);
+      assert.equal(await page.locator("#moments button").count(), sum.moments);
+      assert.equal(await page.locator("#keyMoments button").count(), sum.moments);
+      assert.deepEqual(await page.locator("#teams span").count(), sum.last.length);
+      assert.equal(await page.locator("#players tbody tr").count(), 10);
+      await page.locator("#unitsTab").click();
+      await page.locator("#boardMode").click();
+      const shown = await page.evaluate(() => {
+        const text = document.querySelector("#viewer").textContent;
+        return [...document.querySelectorAll("#viewer [title]")].reduce((all, el) => all + el.title, text);
+      });
+      assert(!sum.aliases.some((n) => n.length > 5 && shown.includes(n)), "Names must stay hidden by default");
+      await page.locator("#morePlayers").click();
+      assert.equal(await page.locator("#players tbody tr").count(), sum.players);
+      const board = await page.evaluate(() => ({ winner: overview.final.winner,
+        kills: Object.values(overview.totals).reduce((n, t) => n + (t.kills || 0), 0) }));
+      assert((await page.locator("#score").innerText()).includes(board.winner + " kazandı"));
+      const kills = await page.locator("#players tbody tr td:nth-child(2)").allTextContents();
+      assert.equal(kills.reduce((n, v) => n + (Number(v) || 0), 0), board.kills);
+      await page.locator("#players [data-sort=deaths]").click();
+      const order = (await page.locator("#players tbody tr td:nth-child(3)").allTextContents()).map((v) => v === "–" ? -1 : Number(v));
+      assert.deepEqual(order, [...order].sort((a, b) => b - a));
+      // Another language keeps the clock, the sorting, the filter and the selected event.
+      const keep = () => page.evaluate(() => [time, sortKey, allPlayers, panX, zoom, filtered.length,
+        selected?.id, filtered.indexOf(focusEvent), current, $("filter").value,
+        document.querySelectorAll("#players tbody tr").length]);
+      await page.locator("#eventTab").click();
+      await page.locator("#filter").selectOption("down");
+      await page.locator("#events button").nth(20).click();
+      const before = await keep();
+      for (const [code, word] of [["de", "Verwundet"], ["ru", "Ранение"], ["en", "Wounded"], ["tr", "Yaralanma"]]) {
+        await page.locator("#language").selectOption(code);
+        assert.deepEqual(await keep(), before, code);
+        assert((await page.locator("#events .current").innerText()).includes(word));
+        assert((await page.locator("#detail").innerText()).startsWith(word));
+        assert(!(await page.locator("#viewer").evaluate((el) => el.textContent))
+          .match(/\b(unit|event|hab|base|take|moment|contact|kit|tally)\.[a-z]|undefined|NaN|\{\w+\}/));
+      }
+      await page.locator("#filter").selectOption("");
+      // The raw contact panel keeps its filter, its choice and its place.
+      if (await page.evaluate(() => match.contacts.some((x) => x.shot && tracks.get(x.target)?.vehicle))) {
+        await page.locator("#zoneTab").click();
+        await page.locator("#advanced summary").click();
+        await page.locator("#projectiles input").check();
+        await page.locator("#projectiles select").selectOption({ index: 2 });
+        const panel = () => page.evaluate(() => {
+          const box = $("projectiles"), pick = box.querySelector("select");
+          return [box.querySelector("input").checked, pick.value, pick.length,
+            box.querySelector("button").closest("div").hidden, time, zoom, match.contacts.indexOf(selectedContact)];
+        });
+        const chosen = await panel();
+        assert(chosen[1] !== "" && !chosen[3]);
+        await page.locator("#language").selectOption("ru");
+        assert.deepEqual(await panel(), chosen);
+        assert.match(await page.locator("#projectiles").innerText(), /Разница/);
+        await page.locator("#language").selectOption("tr");
+        await page.locator("#advanced summary").click();
+      }
+      // Shortcuts work after the timeline and a menu were used with the mouse.
+      const now = () => page.evaluate(() => [time, playing]);
+      await page.evaluate(() => { playing = false; });
+      await page.locator("#seek").click();
+      const [clicked] = await now();
+      await page.keyboard.press("ArrowRight");
+      assert.equal((await now())[0], Math.min(clicked + 10000, await page.evaluate(() => match.duration)));
+      await page.keyboard.press("Space");
+      assert.equal((await now())[1], true);
+      await page.keyboard.press("Space");
+      assert.equal((await now())[1], false);
+      assert.match(await page.locator("#seek").getAttribute("aria-valuetext"), /^\d+:\d\d$/);
+      // One press after clicking the play button toggles once.
+      await page.locator("#play").click();
+      assert.equal((await now())[1], true);
+      await page.keyboard.press("Space");
+      assert.equal((await now())[1], false);
+      // Messages follow the language, and loading text is gone once the match is open.
+      await page.evaluate(() => notice("error.mapType"));
+      await page.locator("#language").selectOption("de");
+      assert.match(await page.locator("#notice").textContent(), /Wähle/);
+      assert.equal(await page.locator("#status").textContent(), "");
+      await page.locator("#language").selectOption("tr");
+      // Space opens a tab reached with the keyboard, but still plays after a mouse click.
+      await page.locator("#eventTab").click();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      assert(!(await page.locator("#people").isHidden()));
+      assert.equal((await now())[1], false);
+      await page.locator("#eventTab").click();
+      await page.keyboard.press("Space");
+      assert.equal((await now())[1], true);
+      await page.keyboard.press("Space");
+      await page.locator("#unitsTab").click();
+      await page.locator("#boardMode").click();
+      await page.locator("#morePlayers").click();
+      await page.locator("#rosterMode").click();
+      await page.locator("#overviewTab").click();
+      await page.locator("#overview").evaluate((el) => { el.scrollTop = 0; });
+      await page.keyboard.press("k");
+      assert(await page.evaluate(() => !document.querySelector("#events").hidden && focusEvent && current >= 0));
+      await page.locator("#overviewTab").click();
+      await page.locator("#ticketChart").click();
+      assert(await page.evaluate(() => Math.abs(time / match.duration - 0.45) < 0.05 && !playing));
+      await page.locator("#fit").click();
+      if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + ".png"});
+      await page.locator("#keyMoments .fight").first().click();
+      assert(await page.evaluate(() => {
+        const f = overview.fights[0];
+        return playing && time >= f.start - 3000 && time < f.start && panX === f.x && panY === f.y;
+      }));
+      await page.waitForFunction(() => time > overview.fights[0].start - 2500);
+      await page.locator("#play").click();
+      if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps)) {
+        await page.evaluate(() => jump(overview.fights[0].start + 15000));
+        await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + "-fight.png"});
+      }
+      const zoneAt = await page.evaluate(() => overview.moments.findIndex((m) => m.kind === "zone"));
+      await page.locator("#moments button").nth(zoneAt).click();
+      assert(await page.evaluate((i) => time === overview.moments[i].ms, zoneAt));
+      const baseAt = await page.evaluate(() => overview.moments.findIndex((m) => m.kind === "base" && m.base.lost));
+      await page.locator("#moments button").nth(baseAt).click();
+      assert(await page.evaluate((i) => time === overview.moments[i].ms - 2000 && panX === overview.moments[i].base.radio.x, baseAt));
+      if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + "-fob.png"});
+      await page.locator("#unitsTab").click();
+      await page.locator("#boardMode").click();
+      await page.locator("#players tbody button").first().click();
+      assert(await page.locator("#resetPlayer").isVisible());
+      await page.locator("#resetPlayer").click();
+      await page.locator("#filter").selectOption("down");
+      const wound = await page.evaluate(() => filtered.findIndex((e) => e[4]?.source && tracks.has(e[1])));
+      assert(wound >= 0);
+      await page.locator("#events button").nth(wound).click();
+      assert((await page.locator("#detail").innerText()).includes("Olası kaynak"));
+      const gun = await page.evaluate(() => filtered.findIndex((e) => e[4]?.seated && tracks.has(e[1])));
+      assert(gun >= 0);
+      await page.locator("#events button").nth(gun).click();
+      assert((await page.locator("#detail").innerText()).includes("araç silahı koltuğu"));
+      await page.locator("#events button").nth(wound).click();
+      await page.locator("#source").click();
+      assert(await page.evaluate((i) => selected.id === filtered[i][4].source, wound));
+      for (const [type, text] of [["dead", "Öldüren"], ["up", "Canlandıran"]]) {
+        await page.locator("#filter").selectOption(type);
+        const k = await page.evaluate(() => filtered.findIndex((e) => e[4]?.source && tracks.has(e[1]) && tracks.has(e[4].source)));
+        assert(k >= 0);
+        await page.locator("#events button").nth(k).click();
+        assert((await page.locator("#detail").innerText()).includes(text));
+        assert((await page.locator("#tally").innerText()).startsWith("Skor: "));
+      }
+      if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + "-event.png"});
+      await page.locator("#filter").selectOption("");
+      await page.locator("#fit").click();
+      await page.locator("#zoneTab").click();
+      assert((await page.locator(".objective").count()) >= 3);
+      assert.equal(await page.locator(".fob").count(), await page.evaluate(() => overview.bases.length));
+      const withHab = await page.evaluate(() => baseRows.findIndex((x) => x.base.parts.some((o) => o.marker === "HAB")));
+      await page.locator(".fob").nth(withHab).getByText("HAB açıldı").first().click();
+      assert((await page.locator(".fob").nth(withHab).innerText()).includes("HAB açık"));
+      assert((await page.locator(".fob").nth(withHab).innerText()).includes("Mühimmat"));
+      const fallen = await page.evaluate(() => baseRows.findIndex((x) => x.base.lost));
+      await page.locator(".fob").nth(fallen).getByText("Düşürüldü").last().click();
+      assert(/Söken|Vuran|Sökülürken/.test(await page.locator(".fob").nth(fallen).innerText()));
+      if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + "-fallen.png"});
+      await page.locator(".fob").nth(withHab).getByText("HAB açıldı").first().click();
+      if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + "-bases.png"});
+      assert(await page.evaluate(() => {
+        const v = match.tracks.find((a) => a.vehicle && a.claim?.[1] && a.points.length);
+        time = Math.max(v.claim[0], v.points[0]);
+        focusUnit(v);
+        const text = document.querySelector("#role").textContent;
+        selected = null;
+        paint();
+        return /Aracı alan: Manga \d+/.test(text);
+      }));
+      await page.locator("#fit").click();
+      assert(
+        await page.evaluate(
+          () => !window.localMaps || zoneRows.every((z) => z.xy),
+        ),
+      );
+      await page.locator("#advanced summary").click();
+      await page.locator("#projectiles input").check();
+      await page.locator("#projectiles select").selectOption({index: 1});
+      const contact = await page.evaluate(() => match.contacts.find(x => tracks.get(x.target)?.vehicle && x.shot));
+      assert((await page.locator("#projectiles").innerText()).includes(contact.ref));
+      await page.locator("#projectiles button").first().click();
+      assert.equal(await page.evaluate(() => time),contact.shot.ms);
+      await page.locator("#projectiles button").last().click();
+      assert.equal(await page.evaluate(() => time),contact.ms);
+      if (process.env.CAPTURE_CONTACT && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_CONTACT + (await page.evaluate(() => match.packets)) + ".png"});
+      await page.locator(".objective div button").first().click();
+      assert(await page.evaluate(() => time === zoneRows[0].zone.owner[0]));
+      if (await page.locator("#flights").count()) {
+        await page.locator("#flights").selectOption({ index: 1 });
+        assert(await page.locator("#flight").isVisible());
+        await page.locator("#fullPath").check();
+        await page.locator("#altitude").click();
+        assert(
+          await page.evaluate(
+            () =>
+              Math.abs(
+                time - (selected.points[0] + selected.points.at(-6)) / 2,
+              ) < 3000,
+          ),
+        );
+        await page.locator("#fullPath").uncheck();
+        assert(
+          await page.evaluate(() => {
+            const r = match.rides.find((r) => tracks.get(r.vehicle)?.air);
+            time = r.start;
+            focusUnit(tracks.get(r.soldier));
+            return activeRide.get(r.player) === r && tracks.has(r.vehicle);
+          }),
+        );
+        await page.evaluate(() => {
+          const heli = match.tracks.find((a) => a.air);
+          time = heli.points[6 * Math.floor(heli.points.length / 12)];
+          focusUnit(heli);
+        });
+        if (process.env.SCREENSHOTS)
+          await page.screenshot({ path: "../v4-flight.png" });
+      }
+      await page.locator("#fit").click();
+      await page.evaluate(() => jump(match.duration * 0.51));
+      if (process.env.SCREENSHOTS)
+        await page.screenshot({
+          path:
+            "../v4-zones-" + (await page.evaluate(() => match.layout)) + ".png",
+        });
+      await page.locator("#eventTab").click();
+      const rideCheck = await page.evaluate(() => {
+        const now = time;
+        const ride = match.rides.find(
+          (r) =>
+            tracks.has(r.vehicle) &&
+            people.get(r.player)?.lives.length > 1 &&
+            r.start > 5000,
+        );
+        if (!ride) return false;
+        time = ride.start;
+        focusUnit(tracks.get(ride.soldier));
+        const ok =
+          activeRide.get(ride.player)?.seat === ride.seat &&
+          !visible.some((s) => s.a.id === ride.soldier) &&
+          crew.get(ride.vehicle)?.includes(ride);
+        time = ride.end;
+        paint();
+        const ended = activeRide.get(ride.player) !== ride;
+        time = ride.start;
+        paint();
+        return ok && ended && activeRide.get(ride.player) === ride;
+      });
+      assert(rideCheck);
+      await page
+        .locator("#connections button")
+        .filter({ hasText: "Araca geç" })
+        .click();
+      assert(await page.evaluate(() => selected.vehicle));
+      await page.locator("#connections button").first().click();
+      assert(await page.evaluate(() => !!selected.owner));
+      await page.evaluate(() => {
+        const owner = [...people.values()].find(
+          (q) =>
+            q.lives.filter((a) => at(a.bindings, a.enter) === q.id).length >= 2,
+        );
+        const lives = owner.lives.filter(
+          (a) => at(a.bindings, a.enter) === owner.id,
+        );
+        focusEvent = null;
+        time = lives[0].enter;
+        focusUnit(lives[0]);
+        jump(lives[1].enter);
+        if (selected !== lives[1]) throw Error("Forward follow");
+        jump(lives[0].enter);
+        if (selected !== lives[0]) throw Error("Reverse follow");
+      });
+      await page
+        .locator("#connections button")
+        .filter({ hasText: "Oyuncunun olayları" })
+        .click();
+      assert(await page.locator("#resetPlayer").isVisible());
+      await page.locator("#resetPlayer").click();
+      await page.locator("#fit").click();
+      await page.evaluate(() => jump(match.duration * 0.51));
+      if (process.env.SCREENSHOTS)
+        await page.screenshot({
+          path: "../v4-" + (await page.evaluate(() => match.layout)) + ".png",
+        });
+      assert(
+        await page.evaluate(() => {
+          const now = time;
+          const a = {
+            points: [
+              0, 0, 20, 0, 355, 0, 100, 50, 35, 0, 5, 0, 200, 60, 20, 0, 25, 0,
+              2000, 600, 200, 0, 0, 0,
+            ],
+            end: 2100,
+          };
+          try {
+            time = 50;
+            const mid = pose(a);
+            time = 100;
+            const endpoint = pose(a);
+            time = 1500;
+            return (
+              mid.x >= 0 &&
+              mid.x <= 50 &&
+              mid.yaw === 360 &&
+              endpoint.x === 50 &&
+              !pose(a)
+            );
+          } finally {
+            time = now;
+          }
+        }),
+      );
+      await page.locator("#filter").selectOption("hit");
+      const index = await page.evaluate(() =>
+        filtered.findIndex(
+          (e) => tracks.has(e[4]?.source) && tracks.has(e[1]) && e[4].bone,
+        ),
+      );
+      if (index >= 0) {
+        await page.locator("#events button").nth(index).click();
+        assert(await page.locator("#source").isVisible());
+        await page.locator("#source").click();
+      }
+      await page.locator("#fit").click();
+      await page.locator("#unitsTab").click();
+      await page.locator("#rosterMode").click();
+      await page.locator("#roster button").first().click();
+      assert(await page.locator("#info").isVisible());
+      await page.locator("#layerToggle").click();
+      await page.locator("#names").check();
+      await page.locator("#names").uncheck();
+      await page.locator("#layerToggle").click();
+      await page.locator("#eventTab").click();
+      await page.locator("#fit").click();
+      console.log(
+        await page.evaluate(() => [
+          match.layer,
+          match.samples,
+          visible.length,
+          match.events.length,
+          document.querySelector("#teams").innerText,
+        ]),
+      );
+      assert(await page.evaluate(() => visible.length > 10));
+      await page.locator("#filter").selectOption("multi");
+      await page.locator("#events button").first().click();
+      assert((await page.locator("#tracePath div").count()) >= 2);
+      await page.locator("#nextEvent").click();
+      assert.equal(await page.evaluate(() => current),1);
+      await page.locator("#prevEvent").click();
+      assert.equal(await page.evaluate(() => current),0);
+      await page.locator("#timebar").hover();
+      assert(await page.locator("#tip").isVisible());
+      await page.locator("#timebar").dispatchEvent("pointerleave");
+      if (process.env.CAPTURE_TRACE && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_TRACE + (await page.evaluate(() => match.packets)) + ".png"});
+      await page.locator("#filter").selectOption("trace");
+      await page.locator("#events button").first().click();
+      assert((await page.locator("#detail").innerText()).includes("Efekt teması"));
+      await page.locator("#filter").selectOption("candidate");
+      assert(await page.evaluate(() => filtered.length > 0 &&
+        filtered.every(e => e[4].candidates === 1)));
+      await page.locator("#events button").first().click();
+      assert((await page.locator("#detail").innerText()).includes("Olası atış"));
+      assert(await page.evaluate(() => {
+        const d = focusEvent[4];
+        return [d.hit,d.candidate.shot.origin].every(([x,y]) =>
+          X(x) >= 0 && X(x) <= width && Y(y) >= 0 && Y(y) <= height);
+      }));
+      if (process.env.CAPTURE_FIRE && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_FIRE + (await page.evaluate(() => match.packets)) + ".png"});
+      await page.locator("#layerToggle").click();
+      await page.locator("#fire").uncheck();
+      await page.locator("#fire").check();
+      await page.locator("#layerToggle").click();
+      await page.locator("#filter").selectOption("down");
+      await page.locator("#events button").first().click();
+      await page.locator("#fit").click();
+      await page.locator("#next").click();
+      await page.locator("#speed").selectOption("4");
+      await page.locator("#play").click();
+      const old = await page.evaluate(() => time);
+      await page.waitForFunction((t) => time > t + 100, old);
+      await page.setViewportSize({ width: 390, height: 760 });
+      await page.locator("#layerToggle").click();
+      assert(await page.locator("#mapFile").isVisible());
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#layers").isHidden());
+      assert(
+        await page.evaluate(() => document.documentElement.scrollWidth <= 390),
+      );
+      await page.locator("#fit").click();
+      for (const code of ["en", "de", "ru", "tr"]) {
+        await page.locator("#language").selectOption(code);
+        for (const [button, view] of [["zoneTab", "zones"], ["unitsTab", "board"], ["overviewTab", "overview"]]) {
+          await page.locator("#" + button).click();
+          if (view === "board") await page.locator("#boardMode").click();
+          assert.deepEqual(await page.evaluate((id) => [document.documentElement.scrollWidth <= 390,
+            $(id).scrollWidth <= $(id).clientWidth, $("tabs").scrollWidth <= $("tabs").clientWidth,
+            $("controls").scrollWidth <= $("controls").clientWidth], view), [true, true, true, true], code + " " + view);
+        }
+      }
+      if (process.env.CAPTURE_SUMMARY && await page.evaluate(() => !!window.localMaps))
+        await page.screenshot({path: process.env.CAPTURE_SUMMARY + (await page.evaluate(() => match.packets)) + "-390.png"});
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(remote, []);
+    console.log("PASS");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

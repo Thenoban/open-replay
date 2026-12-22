@@ -1,0 +1,72 @@
+# Open Replay
+
+Watch your Squad match again on a 2D map, in the browser. Open Replay reads the `.replay` file that the game records and shows where everyone moved, where the fights broke out and when the match turned.
+
+**[Open the player](https://thenoban.github.io/open-replay/)**
+
+[Türkçe](docs/README.tr.md) | [Deutsch](docs/README.de.md) | [Русский](docs/README.ru.md)
+
+![The player during a match: map, tickets, key moments and timeline](docs/player.png)
+
+## How to use it
+
+1. Find your recording. On Windows the game writes recordings to `%LOCALAPPDATA%\SquadGame\Saved\Demos`.
+2. Open the page and choose the file, or drop it on the page. Reading takes a few seconds.
+3. Click a key moment, or select a soldier on the map to follow them.
+
+Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it. It is the whole player in one file.
+
+| Key | Action |
+|---|---|
+| Space | Play or pause |
+| ← → | Back or forward 10 seconds |
+| J K | Previous or next event |
+| F | Fit the map |
+
+## What you can see
+
+- **Overview:** tickets over time, final score, the largest fights, objective changes and lost FOBs.
+- **Events:** damage, wounds, deaths, revives and destroyed vehicles, with the source where the recording contains it.
+- **Players:** who is on the map now, and the game's own scoreboard.
+- **Objectives & FOBs:** ownership, ammo, build points, radio health, HAB state, and who built or dug down a FOB.
+- **Layers:** labels, trails, shots, hits and a movement density layer. On Tallil and Gorodok you can load your own map image.
+
+## Your file stays with you
+
+The page reads the file in your browser and does not upload it. A content security policy blocks connections from the page. There is no account and no tracking. The only thing it stores is the language you chose.
+
+Player names are hidden until you turn them on under Layers. Think of other people's privacy before you share a screenshot with names.
+
+## Limits
+
+- Squad 10.7.1 only. A game update can change the format, and other versions are refused.
+- Tested with three recordings: one on vanilla Tallil Outskirts and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
+- Tested in Chrome on Windows. Files can be up to 512 MiB.
+- No map images are included, because they belong to the game.
+- Some values are estimates and the player labels them that way. Do not use the results as the only evidence for a ban.
+
+The method and the measurements behind each value are in the [technical notes](docs/teknik-notlar.tr.md) (Turkish).
+
+## Add a language
+
+1. Copy `lang/en.js` to a file with the language code, for example `lang/fr.js`.
+2. Change the code in the first line, `_name` and `_locale`, then translate the texts. Keep the parts in braces such as `{n}`. Texts with `one` and `other` need every plural form of your language, for example `many` in French.
+3. Add the script to `index.html` next to the other languages.
+4. Run `node i18n-check.cjs`. It reports missing texts, placeholders and plural forms.
+
+## Development
+
+There are no dependencies and there is no build step for the site: open `index.html` or serve the folder. Node.js is needed for the checks.
+
+```
+node build.cjs                 # writes OpenReplay.html
+node i18n-check.cjs            # texts in all languages
+node check.cjs a.replay        # decoder and summary, recordings are optional
+node browser-test.cjs OpenReplay.html a.replay   # needs Chrome and playwright-core
+```
+
+The browser test expects a recording of a full match. Recordings are not part of this repository.
+
+## License
+
+[MIT](LICENSE). This is an independent community project. It is not affiliated with or endorsed by Offworld Industries. Squad is their trademark.
