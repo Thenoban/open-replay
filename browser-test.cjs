@@ -436,6 +436,59 @@ const { chromium } = require("playwright-core"),
       await page.locator("#squadsMode").click();
       const cards = await page.evaluate(() => [document.querySelectorAll("#squads .squad").length,
         Object.values(match.squads).filter((s) => s.start <= time && time < s.end).length]);
+      // At the very end everything still open stays, and a paused list follows the language.
+      assert(await page.evaluate(() => {
+        const before = time, count = () => (squadTick = -1, paint(), document.querySelectorAll("#squads .squad").length);
+        time = match.duration - 1;
+        const last = count();
+        time = match.duration;
+        const end = count();
+        time = before;
+        paint();
+        return last > 0 && last === end;
+      }), "Squads at the end");
+      await page.locator("#language").selectOption("en");
+      assert.match(await page.locator("#squads .squad").first().innerText(), /Squad \d+[\s\S]*Leader|Commander/);
+      // Names switched on, language changed, names switched off: none may stay anywhere.
+      await page.evaluate(() => { $("names").checked = true; $("names").onchange(); });
+      await page.locator("#language").selectOption("tr");
+      assert.deepEqual(await page.evaluate(() => {
+        const names = Object.values(match.players).map((p) => p.alias).filter((n) => n?.length > 5),
+          held = () => names.filter((n) => $("viewer").textContent.includes(n)).length;
+        const on = held();
+        $("names").checked = false;
+        $("names").onchange();
+        return [on > 0, held()];
+      }), [true, 0]);
+      // The list is rebuilt while playing, but never under a pressed button.
+      const button = page.locator("#squads .squad button").first();
+      const spot = await button.boundingBox();
+      await page.mouse.move(spot.x + 5, spot.y + 5);
+      await page.evaluate(() => { $("speed").value = "8"; playing = true; });
+      await page.mouse.down();
+      await page.evaluate(() => (window.pressedOn = document.querySelector("#squads .squad button")));
+      await page.waitForTimeout(200);
+      assert(await page.evaluate(() => window.pressedOn.isConnected), "Rebuilt under the pointer");
+      await page.mouse.up();
+      await page.waitForFunction(() => !window.pressedOn.isConnected);
+      await page.evaluate(() => { playing = false; $("speed").value = "1"; peopleView("squads"); tab("units"); });
+      // Odd layer names and an aircraft without a radius must not stop the page.
+      await page.evaluate(() => {
+        const { layer, air } = match, view = [time, panX, panY, zoom];
+        match.layer = "constructor_x";
+        chooseMap();
+        match.air = [{ id: 1, kind: "uav", start: 0, end: 1e9, points: [0, 0, 0, 0, 0, 0] }];
+        setupZones();
+        if ($("machines")) throw Error("Aircraft without a place");
+        paint();
+        Object.assign(match, { layer, air });
+        chooseMap();
+        setupZones();
+        [time, panX, panY, zoom] = view;
+        paint();
+      });
+      await page.waitForFunction((bare) => bare || terrain, !!process.env.BARE);
+      await page.evaluate(() => paint());
       assert(cards[0] > 5 && cards[0] === cards[1], cards.join());
       assert.match(await page.locator("#squads .squad").first().innerText(), /Manga \d+[\s\S]*kişi[\s\S]*(Lider|Komutan): Oyuncu \d+/);
       if (process.env.CAPTURE_PARTS)

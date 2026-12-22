@@ -96,6 +96,16 @@ assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
   // Equal hits of a weapon one second apart are not a fire.
   const shelled = { id: 5, hp: [0, 300, 1000, 280, 2000, 260, 3000, 240] };
   assert.equal(vehicleBlows({ contacts: [] }, shelled).length, 3);
+  // Nor are smaller ones, or hits that each name their shooter.
+  const pricked = { id: 6, hp: [0, 300, 1000, 299, 2000, 298, 3000, 297] },
+    shot = { id: 7, hp: [0, 300, 1000, 297, 2000, 294] };
+  assert.equal(vehicleBlows({ contacts: [] }, pricked).length, 3);
+  assert.deepEqual(vehicleBlows({ contacts: [hit(1000, 7, 7), hit(2000, 7, 7)] }, shot).map((b) => b.by), [7, 7]);
+  // Health is first sent when it changes: the first value is a blow of unknown size.
+  const late = { id: 8, points: [0, 0, 0, 0, 0, 0], hp: [9000, 125, 9100, 100], parts: [{ id: 9, hp: [9050, 40] }] };
+  assert.deepEqual(vehicleBlows({ contacts: [hit(9000, 7, 8)] }, late).map((b) => [b.ms, b.hull, b.left, b.parts.map((p) => [p.loss, p.left]), b.by]),
+    [[9000, 25, 100, [[0, 40]], 7]]);
+  assert.deepEqual(vehicleBlows({ contacts: [] }, { ...late, points: [8500, 0, 0, 0, 0, 0], hp: [9000, 125], parts: [] }), []);
 }
 const expected = {
   2372649: [0, 730479, 190839, 45, 274, 24],
@@ -362,10 +372,10 @@ for (const path of process.argv.slice(2)) {
         if (touched.get(part.id)?.some((t) => Math.abs(t - part.hp[i]) <= 300)) seen++;
       }
     const expectedParts = {
-      2372649: [252, 313, 293, 282],
-      694746: [136, 76, 71, 82],
-      759873: [158, 68, 62, 56],
-      1780376: [271, 424, 373, 293],
+      2372649: [252, 313, 293, 311],
+      694746: [136, 76, 71, 91],
+      759873: [158, 68, 62, 62],
+      1780376: [271, 424, 373, 309],
     };
     if (expectedParts[r.packets])
       assert.deepEqual([parts.length, losses, seen, r.tracks.filter((a) => a.vehicle)

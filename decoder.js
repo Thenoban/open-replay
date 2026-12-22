@@ -143,7 +143,10 @@ function decodeReplay(buffer, progress = () => {}) {
     if (item.kind === "drone" && key === "Dead" && size === 1 && b.read(1)) item.dead ??= ms;
     if (item.kind === "thrown" && (key === "G" || key === "B") && size === 32) (item.tint ??= {})[key] = number();
     if (item.kind === "uav") {
-      if (key === "Distance" && size === 32) item.radius = number();
+      if (key === "Distance" && size === 32) {
+        const radius = number();
+        if (radius >= 1000 && radius <= 1000000) item.radius = radius;
+      }
       if (key === "Current Rotation" && size === 64) {
         const low = b.read(32),
           view = new DataView(new ArrayBuffer(8));

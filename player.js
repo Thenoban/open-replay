@@ -738,6 +738,14 @@ map.onpointercancel = () => {
 };
 // After a mouse click the shortcuts belong to the player, not to the clicked control.
 let mouseFocus = false;
+// A list that is rebuilt while a button is held down would swallow the click.
+let pressed = false;
+addEventListener("pointerdown", (e) => (pressed = !!e.target.closest?.("#roster, #squads")), true);
+addEventListener("click", () => (pressed = false), true);
+for (const kind of ["pointerup", "pointercancel"])
+  addEventListener(kind, () => setTimeout(() => (pressed = false)), true);
+// Only the window itself: a control that loses the focus also reports a blur on its way.
+addEventListener("blur", (e) => e.target === window && (pressed = false));
 addEventListener("pointerdown", () => (mouseFocus = true), true);
 addEventListener("change", (e) => {
   if (mouseFocus && e.target.matches("select, [type=checkbox]")) e.target.blur();
@@ -760,6 +768,8 @@ window.onkeydown = (e) => {
   if (e.key === "ArrowLeft") jump(time - 10000);
 };
 function frame(now) {
+  // First, so that one failed picture does not end the playback.
+  requestAnimationFrame(frame);
   if (match && playing) {
     time += Math.min(now - last, 250) * Number($("speed").value);
     if (time >= match.duration) {
@@ -769,10 +779,11 @@ function frame(now) {
     paint();
   }
   last = now;
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
+// What is still there when the recording stops stays on screen at its last moment.
+const ongoing = (item) => time < item.end || item.end >= match.duration;
 // Histories are sorted pairs. Never backfill an unknown value from the future.
 function at(history, t = time) {
   if (!history) return;
@@ -870,7 +881,7 @@ function legendIcons() {
     el.replaceWith(copy);
   }
 }
-const kitWord = (kit) => kit?.split("_").find((word) => atlas.roles[word]);
+const kitWord = (kit) => kit?.split("_").find((word) => Object.hasOwn(atlas.roles, word));
 let terrain,
   extent,
   focusEvent,
@@ -881,7 +892,7 @@ function chooseMap() {
   focusEvent = null;
   showRoster = false;
   const code = match.layer.split("_")[0];
-  const [file, ...ground] = atlas.maps[code] || [];
+  const [file, ...ground] = (Object.hasOwn(atlas.maps, code) && atlas.maps[code]) || [];
   extent = file ? ground : null;
   $("mapFile").hidden = !extent;
   // Objectives have map positions only in builds that bring them along.
@@ -1104,7 +1115,7 @@ function looseFrame() {
   if (!$("loose").checked) return;
   ctx.save();
   for (const item of match.air) {
-    if (time < item.start || time >= item.end) continue;
+    if (time < item.start || !ongoing(item)) continue;
     const { points: p } = item,
       color = tracks.get(item.by)?.color || "#f2dc98";
     if (item.kind === "uav") {
@@ -1333,7 +1344,7 @@ function effects() {
 
 function roster() {
   const box = $("roster");
-  if (!showRoster) return;
+  if (!showRoster || pressed) return;
   const tick = Math.floor(time / 500);
   if (rosterTick === tick) return;
   rosterTick = tick;
@@ -1377,13 +1388,13 @@ function roster() {
 let squadTick = -1;
 function squadCards() {
   const box = $("squads");
-  if (!showRoster || box.hidden) return;
+  if (!showRoster || pressed || box.hidden) return;
   const tick = Math.floor(time / 500);
   if (squadTick === tick) return;
   squadTick = tick;
   const members = new Map();
   for (const [id, player] of Object.entries(match.players)) {
-    const squad = time < player.end && at(player.squad);
+    const squad = ongoing(player) && at(player.squad);
     if (squad) members.set(squad, [...(members.get(squad) || []), +id]);
   }
   const person = (id, label) => {
@@ -1396,7 +1407,7 @@ function squadCards() {
     return b;
   };
   const rows = Object.entries(match.squads)
-    .filter(([, s]) => s.start <= time && time < s.end)
+    .filter(([, s]) => s.start <= time && ongoing(s))
     .map(([id, s]) => ({ id: +id, ...s, side: sideIndex.get(match.teamIds[id]), number: match.squadNumbers[id] }))
     .sort((a, b) => a.number - b.number);
   const out = document.createDocumentFragment();
@@ -1490,6 +1501,7 @@ $("names").onchange = () => {
   zoneStamp = null;
   list();
   playerTable();
+  nameMachines();
   paint();
 };
 for (const key of ["art", "fire", "impacts", "tags", "loose"]) $(key).onchange = paint;
@@ -1548,7 +1560,7 @@ function inventory() {
   personAt = new Map();
   activeRide = new Map();
   for (const p of people.values()) {
-    const inside = p.rides.filter((r) => r.start <= time && time < r.end);
+    const inside = p.rides.filter((r) => r.start <= time && ongoing(r));
     if (inside.length === 1) {
       const r = inside[0];
       activeRide.set(p.id, r);
@@ -1557,7 +1569,7 @@ function inventory() {
       crew.get(r.vehicle).push(r);
     } else if (!inside.length) {
       const candidates = p.lives.filter(
-        (a) => time >= a.enter && time < a.end && at(a.bindings) === p.id,
+        (a) => time >= a.enter && ongoing(a) && at(a.bindings) === p.id,
       );
       if (candidates.length === 1) personAt.set(p.id, candidates[0]);
     }
@@ -1576,7 +1588,7 @@ function drawObjects() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const o of match.objects) {
-    if (time < o.start || time >= o.end) continue;
+    if (time < o.start || !ongoing(o)) continue;
     const small = o.marker === "AM" || o.marker === "YP";
     const x = X(o.x),
       y = Y(o.y);
@@ -1703,7 +1715,7 @@ function takedownText({ lost, takedown: { dug, shot, blast } }) {
 function baseFrame() {
   for (const { base, card, status, note } of baseRows) {
     const { radio, parts } = base,
-      live = time >= radio.start && time < radio.end;
+      live = time >= radio.start && ongoing(radio);
     card.classList.toggle("off", !live);
     if (!live) {
       status.textContent =
@@ -1715,7 +1727,7 @@ function baseFrame() {
     status.textContent =
       say("base.status", { ammo: n(radio.ammo), build: n(radio.points), health: n(radio.health) }) +
       (at(radio.bleeding) ? ". " + say("base.bleeding") : "");
-    const standing = parts.filter((o) => time >= o.start && time < o.end),
+    const standing = parts.filter((o) => time >= o.start && ongoing(o)),
       habs = standing.filter((o) => o.marker === "HAB");
     note.textContent = [
       ...(habs.length ? habs.map((h) => say("hab." + habState(h, radio, time))) : [say("hab.none")]),
@@ -1772,14 +1784,15 @@ function unitControls(a) {
         focusUnit(occupant),
       );
     }
-    const blows = (a.blows ??= vehicleBlows(match, a));
+    const blows = (a.blows ??= vehicleBlows(match, a)),
+      damage = (left, loss) => " " + (left == null ? "−" + Math.round(loss) : say("blow.left", { hp: Math.max(0, Math.round(left)) }));
     if (blows.length)
       history(say("blow.history", { n: blows.length }), blows.map((blow) => [
         blow.ms,
         [
           blow.burning && say("blow.burning", { n: Math.round((blow.end - blow.ms) / 1000) + 1 }),
-          blow.hull >= 0.5 && say("blow.hull") + " −" + Math.round(blow.hull),
-          ...blow.parts.map(({ part, loss }) => partText(part) + " −" + Math.round(loss)),
+          (blow.left != null || blow.hull >= 0.5) && say("blow.hull") + damage(blow.left, blow.hull),
+          ...blow.parts.map(({ part, loss, left }) => partText(part) + damage(left, loss)),
           blow.by && say("take.shot", { names: personName(blow.by) }),
         ]
           .filter(Boolean)
@@ -1966,17 +1979,14 @@ function setupZones() {
     };
     box.append(fly);
   }
-  const machines = match.air.filter((item) => item.kind !== "thrown").sort((a, b) => a.start - b.start);
+  machines = match.air.filter((item) => item.kind === "drone" || (item.kind === "uav" && item.radius)).sort((a, b) => a.start - b.start);
   if (machines.length) {
     box.append(make("h4", say("loose.title")));
     const go = document.createElement("select");
     go.id = "machines";
     go.setAttribute("aria-label", say("loose.title"));
     go.add(new Option(say("flights.go", { n: machines.length }), ""));
-    machines.forEach((item, i) => {
-      const owner = tracks.get(item.by);
-      go.add(new Option(clock(item.start) + " · " + [say("loose." + item.kind), owner && title(owner)].filter(Boolean).join(", "), i));
-    });
+    machines.forEach((item, i) => go.add(new Option("", i)));
     go.onchange = () => {
       if (!go.value) return;
       const item = machines[+go.value],
@@ -1992,12 +2002,21 @@ function setupZones() {
       paint();
     };
     box.append(go);
+    nameMachines();
   }
   const advanced = document.createElement("details");
   advanced.id = "advanced";
   advanced.append(make("summary", say("advanced.title")));
   box.append(advanced);
   projectilePanel(advanced);
+}
+let machines = [];
+function nameMachines() {
+  machines.forEach((item, i) => {
+    const owner = tracks.get(item.by);
+    $("machines").options[i + 1].text =
+      clock(item.start) + " · " + [say("loose." + item.kind), owner && title(owner)].filter(Boolean).join(", ");
+  });
 }
 function objectiveCards(box) {
   box.append(make("h4", say("zones.title", { n: match.objectives.length })));
@@ -2720,7 +2739,7 @@ function relabel() {
   list();
   selectedContact = contact;
   detailKey = null;
-  rosterTick = -1;
+  rosterTick = squadTick = -1;
   $("tracePath").trace = undefined;
   paint();
   for (const [id, top] of scroll) $(id).scrollTop = top;

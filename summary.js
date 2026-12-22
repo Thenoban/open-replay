@@ -27,33 +27,41 @@ function habState(hab, radio, t) {
 function vehicleBlows(match, a) {
   const steps = [];
   const drops = (list, part) => {
+    // Health is first sent when it changes. That first value is a loss of unknown size.
+    if (list?.length && a.points?.length && list[0] - a.points[0] > 1000) steps.push({ ms: list[0], part, loss: 0, left: list[1] });
     for (let i = 2; i < (list?.length || 0); i += 2)
-      if (list[i - 1] - list[i + 1] >= 0.5) steps.push({ ms: list[i], part, loss: list[i - 1] - list[i + 1] });
+      if (list[i - 1] - list[i + 1] >= 0.5) steps.push({ ms: list[i], part, loss: list[i - 1] - list[i + 1], now: list[i + 1] });
   };
   drops(a.hp);
   for (const part of a.parts || []) drops(part.hp, part);
   steps.sort((x, y) => x.ms - y.ms);
   const blows = [];
   let last = -Infinity;
-  for (const { ms, part, loss } of steps) {
+  for (const { ms, part, loss, left, now } of steps) {
     if (ms - last > 300) blows.push({ ms, end: ms, hull: 0, parts: new Map() });
     const blow = blows.at(-1);
     blow.end = last = ms;
-    if (part) blow.parts.set(part, (blow.parts.get(part) || 0) + loss);
-    else blow.hull += loss;
+    let on = blow;
+    if (part) {
+      if (!blow.parts.has(part)) blow.parts.set(part, { part, loss: 0 });
+      on = blow.parts.get(part);
+      on.loss += loss;
+    } else blow.hull += loss;
+    if (left != null) on.left = left;
+    else if (on.left != null) on.left = now;
   }
   const impacts = match.contacts.filter((c) => c.target === a.id);
   for (const blow of blows) {
     const by = new Set(impacts.filter((c) => c.ms >= blow.ms - 300 && c.ms <= blow.end + 300).map((c) => c.state));
     if (by.size === 1) [blow.by] = by;
-    blow.parts = [...blow.parts].map(([part, loss]) => ({ part, loss }));
+    blow.parts = [...blow.parts.values()];
   }
   // A burning vehicle loses the same 2.5 to 4 points of hull every second. Such a chain is
-  // one entry. More than that per second is a weapon.
+  // one entry. Other amounts, or hits that each name their shooter, are a weapon.
   const merged = [];
   for (const blow of blows) {
     const last = merged.at(-1);
-    if (last && blow.hull < 4.5 && !blow.parts.length && !last.parts.length && Math.abs(blow.hull - last.tick) < 0.15 && Math.abs(blow.ms - last.end - 1000) < 200) {
+    if (last && blow.hull > 2.3 && blow.hull < 4.5 && !(blow.by && last.by) && !blow.parts.length && !last.parts.length && Math.abs(blow.hull - last.tick) < 0.15 && Math.abs(blow.ms - last.end - 1000) < 200) {
       last.burning = true;
       last.hull += blow.hull;
       last.end = blow.end;

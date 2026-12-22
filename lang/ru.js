@@ -327,5 +327,6 @@
   "loose.title": "Дроны и БПЛА",
   "loose.drone": "Дрон",
   "loose.uav": "БПЛА",
+  "blow.left": "(осталось {hp} HP)",
   "blow.burning": "Горение {n} с",
 };

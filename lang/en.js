@@ -327,5 +327,6 @@
   "loose.title": "Drones and UAVs",
   "loose.drone": "Drone",
   "loose.uav": "UAV",
+  "blow.left": "({hp} HP left)",
   "blow.burning": "Burning {n} s",
 };

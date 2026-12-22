@@ -327,5 +327,6 @@
   "loose.title": "Dron ve İHA",
   "loose.drone": "Dron",
   "loose.uav": "İHA",
+  "blow.left": "({hp} HP kaldı)",
   "blow.burning": "Yanma {n} sn",
 };
