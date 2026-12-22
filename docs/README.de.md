@@ -23,9 +23,10 @@ Die Datei wird in deinem Browser gelesen und nicht hochgeladen. Es gibt kein Kon
 ## Grenzen
 
 - Getestet mit Squad 10.6.0 und 10.7.1. Aufnahmen anderer Versionen öffnen sich mit einem Hinweis, einzelne Angaben können fehlen oder falsch sein.
-- Getestet mit drei Aufnahmen: eine auf Tallil Outskirts, zwei auf einem Gorodok-Layer mit Mods. Andere Karten und Mods sind nicht getestet.
+- Getestet mit vier Aufnahmen ganzer Matches: je eine auf Tallil Outskirts und Narva, zwei auf einem Gorodok-Layer mit Mods. Andere Karten und Mods sind nicht getestet.
 - Getestet in Chrome unter Windows. Dateien dürfen bis zu 512 MiB groß sein.
-- Kartenbilder sind nicht enthalten, weil sie zum Spiel gehören. Für Tallil und Gorodok kannst du ein eigenes Kartenbild laden.
+- Karten und Symbole des Spiels sind nicht enthalten, weil sie zum Spiel gehören. Liegt ein Ordner `assets` mit ihnen neben der Seite, werden sie automatisch benutzt. Für die Karten des Spiels kannst du auch ein eigenes Bild laden.
+- Rauch aus Fahrzeugwerfern und Mörsern fehlt, weil die Aufnahme ihn nicht enthält. Die Größe der Rauchkreise ist kein Messwert.
 - Einige Werte sind Schätzungen und so gekennzeichnet. Nutze die Ergebnisse nicht als alleinigen Beweis für einen Bann.
 
 Hinweise zu weiteren Sprachen und zur Entwicklung stehen in der [englischen Fassung](../README.md#add-a-language).

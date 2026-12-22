@@ -27,9 +27,11 @@ Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it.
 
 - **Overview:** tickets over time, final score, the largest fights, objective changes and lost FOBs.
 - **Events:** damage, wounds, deaths, revives and destroyed vehicles, with the source where the recording contains it.
-- **Players:** who is on the map now, and the game's own scoreboard.
+- **Players:** who is on the map now, the squads with their leader, founder and lock, the commander, and the game's own scoreboard.
+- **Vehicles:** health of the hull and of each part, and what every hit damaged.
+- **Grenades, smoke, drones and UAVs:** the way they came and where they went off.
 - **Objectives & FOBs:** ownership, ammo, build points, radio health, HAB state, and who built or dug down a FOB.
-- **Layers:** labels, trails, shots, hits and a movement density layer. On Tallil and Gorodok you can load your own map image.
+- **Layers:** labels, trails, shots, hits and a movement density layer. On the game's own maps you can load your own map image.
 
 ## Your file stays with you
 
@@ -40,9 +42,10 @@ Player names are hidden until you turn them on under Layers. Think of other peop
 ## Limits
 
 - Tested with Squad 10.6.0 and 10.7.1. Recordings from other versions open with a warning, and some details may be missing or wrong.
-- Tested with three recordings: one on vanilla Tallil Outskirts and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
+- Tested with four recordings of full matches: vanilla Tallil Outskirts, vanilla Narva and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
 - Tested in Chrome on Windows. Files can be up to 512 MiB.
-- No map images are included, because they belong to the game.
+- The game's maps and icons are not included, because they belong to the game. Without them the player shows a movement density layer and its own symbols. If an `assets` folder with them lies next to the page, it uses them by itself.
+- Smoke from vehicle launchers and mortars is not shown, because the recording has no object for it. The size of a smoke circle is not a measurement.
 - Some values are estimates and the player labels them that way. Do not use the results as the only evidence for a ban.
 
 The method and the measurements behind each value are in the [technical notes](docs/teknik-notlar.tr.md) (Turkish).

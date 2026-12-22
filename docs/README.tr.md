@@ -23,9 +23,10 @@ Dosya tarayıcında okunur, hiçbir yere yüklenmez. Hesap ve izleme yoktur. Say
 ## Sınırlar
 
 - Squad 10.6.0 ve 10.7.1 ile sınandı. Başka sürümlerin kayıtları uyarıyla açılır, bazı bilgiler eksik ya da yanlış olabilir.
-- Üç kayıtla sınandı: biri Tallil Outskirts, ikisi modlu bir Gorodok katmanı. Başka harita ve modlar denenmedi.
+- Dört tam maç kaydıyla sınandı: Tallil Outskirts, Narva ve ikisi modlu bir Gorodok katmanı. Başka harita ve modlar denenmedi.
 - Windows'ta Chrome ile sınandı. Dosya en çok 512 MiB olabilir.
-- Harita görüntüsü içermez, çünkü görüntüler oyuna aittir. Tallil ve Gorodok için kendi harita görüntünü yükleyebilirsin.
+- Oyunun haritalarını ve simgelerini içermez, çünkü bunlar oyuna aittir. Sayfanın yanında bunları taşıyan bir `assets` klasörü varsa kendiliğinden kullanır. Oyunun haritaları için kendi görüntünü de yükleyebilirsin.
+- Araç sis atıcısı ve havan sisi görünmez, çünkü kayıtta yoktur. Sis dairesinin büyüklüğü ölçüm değildir.
 - Bazı değerler tahmindir ve ekranda öyle yazar. Sonuçları tek başına ban kanıtı olarak kullanma.
 
 Yöntem ve ölçümler [teknik notlarda](teknik-notlar.tr.md). Dil ekleme ve geliştirme bilgisi [İngilizce sayfada](../README.md#add-a-language).

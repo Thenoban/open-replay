@@ -222,3 +222,17 @@ Ekrana eklenmeyen bulgular:
 - Yakın görünümde asker etiketi manga numarası ile kit adıdır. Oyuncu adları açılınca ad yazar.
 - Olaylar sekmesi dışında zaman çizgisindeki gri sütunlar yaralanma ve ölüm yoğunluğudur. Olaylar sekmesinde süzülen olaylar tek tek görünür.
 - Zaman çizgisinde birbirini örten rozetler ikinci satıra iner ya da birkaç piksel kayar. Tıklanınca kendi anlarına giderler.
+
+## V15 · Sürümler, araç parçaları, simgeler ve mangalar
+
+- **Başka sürümler:** Kayıt sürümü okunur. 10.6.0 ve 10.7.1 dışındakiler uyarıyla açılır. Böyle bir kayıtta okuma hatası çıkarsa ekran bunun sürümden olabileceğini söyler.
+- **Araç parçaları:** Motor, palet, tekerlek, rotor ve mühimmatlık canı parçanın kendi kaydından gelir. Alan numarası sabit değildir, kayıttaki şemadan bulunur. Parça kaybının 300 ms yakınında aynı parçayı adıyla yazan bir isabet arandı: Tallil 293/313, el 1 71/76, el 2 62/68, Narva 373/424.
+- **Darbe:** 300 ms içindeki kayıplar tek darbedir. Vuran, yalnız o anki isabetlerin hepsi aynı oyuncuyu gösteriyorsa yazılır.
+- **Yanma:** Yanan araç saniyede bir aynı miktarda, 2,5 ile 4,1 arasında gövde canı kaybeder. Bir saniye arayla gelen, eşit ve 4,5 altındaki gövde kayıpları tek "Yanma" satırıdır. Kayıt nedeni yazmaz, bu bir çıkarımdır. Daha büyük eşit kayıplar silah isabeti olabildiği için birleştirilmez.
+- **Simge ve harita:** atlas.js, oyundaki sınıf adlarını simge adlarına bağlar ve haritaların kapladığı alanı verir. Görüntüler bu pakette yoktur. `assets/icons` ve `assets/maps` sayfanın (ya da OpenReplay.html dosyasının) yanındaysa kendiliğinden kullanılır. LICENSE oyun görüntülerini kapsamaz. Oskil ve Skorpo için oyunda birden çok ölçü bulundu, en sık geçeni kullanılır ve kayıtla sınanmadı.
+- **El bombası ve sis:** Her kaydın sahibi atan oyuncudur ve atış, atanın o anki konumundan en çok 2,8 m uzakta başlar (ortanca 0,7 m). Hasar kaydındaki patlama noktası atanın bombasına 2 m'den yakınsa o an kullanılır. Dört maçta 55 patlama böyle bulundu, uzaklığın ortancası 7 cm'nin altındadır. El bombaları atıştan 4,0 ile 4,13 sn sonra, VOG 3,12 sn sonra patlar. Hasar kaydı olmayan bombada patlama anı bu süreden hesaplanır.
+- **Sis:** Kayıt sisin yerini, rengini ve 120 saniyelik ömrünü verir, bulutun büyüklüğünü vermez. Haritadaki 10 m yarıçaplı daire simgedir. Araç sis atıcısı ve havan sisi için kayıtta nesne yoktur.
+- **Dron:** Yol, kayıttaki konumlardır. Pilot, dronun sahibi olan oyuncudur.
+- **İHA:** Uçak kayıtta konum olarak gitmez. Oyun onu seçilen noktanın çevresinde dönen bir kolun ucuna asar. Noktayı, kolun boyunu ve açısını kayıt verir, haritadaki yer bunlardan hesaplanır. Oyun dosyasındaki hesapla aynıdır, ekran görüntüsüyle karşılaştırılmadı.
+- **Mangalar:** Kuran, kayıtta ad olarak durur. Ad tek bir oyuncuyla birebir eşleşirse o oyuncu gösterilir ve isimler kapalıyken numarası yazar. Kuranın Steam kimliği okunmaz. Dört maçtaki 86 manganın 84'ünde ilk lider kurandır. Hiçbir manga dakikalık örneklerde 9 kişiyi geçmedi.
+- **Komutan:** Takımın komutan kaydından gelir. Dört komutanlığın dördünde de komutan, komuta mangasının lideriydi. Gorodok kayıtlarında komutan kapalıdır.
