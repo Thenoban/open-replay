@@ -192,6 +192,11 @@ aside h4:first-child { margin-top: 10px; }
 #role, #stats, #connections div, #flightClock { color: var(--soft); }
 #health { font: 15px var(--din); }
 #detail { margin-top: 4px; }
+#parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px 16px; margin-top: 8px; }
+#parts div { display: grid; grid-template-columns: 1fr auto; color: var(--soft); }
+#parts span:last-of-type { font-family: var(--din); font-variant-numeric: tabular-nums; }
+#parts i { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--state) var(--left), var(--line) 0); }
+#parts .hurt, #parts .gone { color: var(--text); }
 #altitude { display: block; width: 100%; height: 45px; margin-top: 6px; background: var(--ground); border-radius: 4px; cursor: crosshair; }
 #source { margin-top: 8px; }
 #info button { background: #3b4448; padding: 5px 10px; font-size: 13px; }
@@ -469,6 +474,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
           <div id="role"></div>
           <div id="health"></div>
           <div id="flight" hidden></div>
+          <div id="parts" hidden></div>
           <div id="flightPanel" hidden>
             <canvas id="altitude" width="540" height="90" data-i18n-title="unit.altitude"></canvas>
             <div id="flightClock"></div>
@@ -711,12 +717,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.wounded": "Wounded",
   "unit.riding": "In a vehicle",
   "unit.nowhere": "No position",
+  "unit.engineOn": "Engine running",
+  "unit.engineOff": "Engine off",
   "unit.flight": "Speed {speed} km/h, height (world Z) {z} m",
   "unit.damage": "Damage events: {taken} taken, {dealt} dealt",
   "unit.tallyTitle": "The game's own score counters at the selected moment",
   "unit.altitude": "Height chart, click to go to that moment",
   "unit.path": "Whole flight path",
   "unit.source": "Go to source",
+  "part.engine": "Engine",
+  "part.ammo": "Ammo rack",
+  "part.mainRotor": "Main rotor",
+  "part.tailRotor": "Tail rotor",
+  "part.wheelLeft": "Left wheel {i}",
+  "part.wheelRight": "Right wheel {i}",
+  "part.trackLeft": "Left track",
+  "part.trackRight": "Right track",
+  "part.gone": "Destroyed",
+  "blow.history": "Damage history ({n})",
+  "blow.hull": "Hull",
   "squad.number": "Squad {number}",
   "squad.ref": "Squad ref. {id}",
   "tally.title": "Score:",
@@ -767,7 +786,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "ride.count": "People in the vehicle: {n}",
   "ride.seat": "{name}, seat #{seat}",
   "ride.history": "Vehicle history ({n})",
-  "ride.historyLabel": "Vehicle history",
   "person.events": "This player's events",
   "person.life": "{name}, life {i} of {total}",
   "person.unverified": "The active soldier could not be verified at this moment.",
@@ -1015,12 +1033,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.wounded": "Yaralı",
   "unit.riding": "Araçta",
   "unit.nowhere": "Konum yok",
+  "unit.engineOn": "Motor çalışıyor",
+  "unit.engineOff": "Motor kapalı",
   "unit.flight": "Hız {speed} km/sa, yükseklik (dünya Z) {z} m",
   "unit.damage": "Hasar olayı: {taken} aldı, {dealt} verdi",
   "unit.tallyTitle": "Oyunun kendi skor sayaçları, seçili andaki değer",
   "unit.altitude": "Yükseklik grafiği, o ana gitmek için tıkla",
   "unit.path": "Tüm uçuş rotası",
   "unit.source": "Kaynağa geç",
+  "part.engine": "Motor",
+  "part.ammo": "Mühimmat bölmesi",
+  "part.mainRotor": "Ana rotor",
+  "part.tailRotor": "Kuyruk rotoru",
+  "part.wheelLeft": "Sol tekerlek {i}",
+  "part.wheelRight": "Sağ tekerlek {i}",
+  "part.trackLeft": "Sol palet",
+  "part.trackRight": "Sağ palet",
+  "part.gone": "Devre dışı",
+  "blow.history": "Hasar geçmişi ({n})",
+  "blow.hull": "Gövde",
   "squad.number": "Manga {number}",
   "squad.ref": "Manga ref. {id}",
   "tally.title": "Skor:",
@@ -1071,7 +1102,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "ride.count": "Araçtaki kişi: {n}",
   "ride.seat": "{name}, koltuk #{seat}",
   "ride.history": "Araç geçmişi ({n})",
-  "ride.historyLabel": "Araç geçmişi",
   "person.events": "Oyuncunun olayları",
   "person.life": "{name}, {i}. asker / {total}",
   "person.unverified": "Bu anda etkin asker doğrulanamadı.",
@@ -1319,12 +1349,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.wounded": "Verwundet",
   "unit.riding": "Im Fahrzeug",
   "unit.nowhere": "Keine Position",
+  "unit.engineOn": "Motor läuft",
+  "unit.engineOff": "Motor aus",
   "unit.flight": "Tempo {speed} km/h, Höhe (Welt-Z) {z} m",
   "unit.damage": "Schadensereignisse: {taken} erlitten, {dealt} verursacht",
   "unit.tallyTitle": "Zähler des Spiels zum gewählten Zeitpunkt",
   "unit.altitude": "Höhenverlauf, klicken, um dorthin zu springen",
   "unit.path": "Gesamte Flugroute",
   "unit.source": "Zur Quelle",
+  "part.engine": "Motor",
+  "part.ammo": "Munitionslager",
+  "part.mainRotor": "Hauptrotor",
+  "part.tailRotor": "Heckrotor",
+  "part.wheelLeft": "Linkes Rad {i}",
+  "part.wheelRight": "Rechtes Rad {i}",
+  "part.trackLeft": "Linke Kette",
+  "part.trackRight": "Rechte Kette",
+  "part.gone": "Zerstört",
+  "blow.history": "Schadensverlauf ({n})",
+  "blow.hull": "Rumpf",
   "squad.number": "Trupp {number}",
   "squad.ref": "Trupp-Ref. {id}",
   "tally.title": "Punktestand:",
@@ -1375,7 +1418,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "ride.count": "Personen im Fahrzeug: {n}",
   "ride.seat": "{name}, Platz #{seat}",
   "ride.history": "Fahrzeugverlauf ({n})",
-  "ride.historyLabel": "Fahrzeugverlauf",
   "person.events": "Ereignisse dieses Spielers",
   "person.life": "{name}, Leben {i} von {total}",
   "person.unverified": "Der aktive Soldat ließ sich zu diesem Zeitpunkt nicht bestätigen.",
@@ -1623,12 +1665,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "unit.wounded": "Ранен",
   "unit.riding": "В технике",
   "unit.nowhere": "Нет координат",
+  "unit.engineOn": "Двигатель работает",
+  "unit.engineOff": "Двигатель выключен",
   "unit.flight": "Скорость {speed} км/ч, высота (мировая Z) {z} м",
   "unit.damage": "События урона: получено {taken}, нанесено {dealt}",
   "unit.tallyTitle": "Счётчики самой игры на выбранный момент",
   "unit.altitude": "График высоты, нажмите для перехода",
   "unit.path": "Весь маршрут полёта",
   "unit.source": "К источнику",
+  "part.engine": "Двигатель",
+  "part.ammo": "Боеукладка",
+  "part.mainRotor": "Несущий винт",
+  "part.tailRotor": "Хвостовой винт",
+  "part.wheelLeft": "Левое колесо {i}",
+  "part.wheelRight": "Правое колесо {i}",
+  "part.trackLeft": "Левая гусеница",
+  "part.trackRight": "Правая гусеница",
+  "part.gone": "Уничтожено",
+  "blow.history": "История повреждений ({n})",
+  "blow.hull": "Корпус",
   "squad.number": "отряд {number}",
   "squad.ref": "отряд, ссылка {id}",
   "tally.title": "Счёт:",
@@ -1679,7 +1734,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "ride.count": "Людей в технике: {n}",
   "ride.seat": "{name}, место #{seat}",
   "ride.history": "История техники ({n})",
-  "ride.historyLabel": "История техники",
   "person.events": "События этого игрока",
   "person.life": "{name}, жизнь {i} из {total}",
   "person.unverified": "Не удалось подтвердить активного бойца в этот момент.",
@@ -2069,6 +2123,7 @@ function decodeReplay(buffer, progress = () => {}) {
       if (key === "ReplicatedMovement" && (a.side || a.vehicle)) move(a, b);
       if (a.placement) structure(a.placement, key, b, size);
       if (key === "ClaimedBySquad") history(a, "claim", b.pk());
+      if (key === "bIsEngineActive" && size === 1) history(a, "engine", b.read(1));
       if (a.name === "SQSquadState" && key === 253 && size === 32)
         squadNumbers.set(a.id, b.read(32));
       if (key === "ParentSeatComponent") history(a, "mount", b.pk());
@@ -2605,6 +2660,44 @@ function decodeReplay(buffer, progress = () => {}) {
       q.pos = end;
     }
   }
+  // Vehicle parts keep their own health. A part is named after its place, its class only
+  // follows from that name, so the field number is looked up in every class it can have.
+  const partKinds = [
+      [/^EngineComponent/, "engine", ["SQVehicleEngine", "SQRotorComponent"]],
+      [/wheel_[LR]\d+$/i, "wheel", ["SQVehicleWheel"]],
+      [/^Track(Left|Right)Component/, "track", ["SQVehicleTrack"]],
+      [/^Ammo(Rack)?Component/, "ammo", ["SQVehicleAmmoBox"]],
+      [/^(Main|Tail)RotorComponent/, "rotor", ["SQRotorBladesComponent"]],
+    ],
+    partIds = new Map();
+  function vehiclePart(a, sub, b, stop) {
+    const name = names.get(sub),
+      kind = partKinds.find(([pattern]) => pattern.test(name));
+    if (!kind) return;
+    const fields = new Set();
+    for (const type of kind[2])
+      for (const [field, label] of schemas.get(type) || []) if (label === "Health") fields.add(field);
+    if (fields.size !== 1) return;
+    const q = new Bits(b.data, b.pos + 1, stop);
+    while (q.pos < stop) {
+      const h = q.pk();
+      if (!h) break;
+      const n = q.pk(),
+        end = q.pos + n;
+      check(end <= stop);
+      if (fields.has(h) && n === 32) {
+        const hp = real(q);
+        if (Number.isFinite(hp)) {
+          if (!partIds.has(sub)) {
+            partIds.set(sub, { id: sub, name, kind: kind[1] });
+            (a.parts ??= []).push(partIds.get(sub));
+          }
+          history(partIds.get(sub), "hp", hp);
+        }
+      }
+      q.pos = end;
+    }
+  }
   function vehicleBlocks(a, stream) {
     const b = new Bits(stream.data, stream.pos, stream.end);
     while (b.pos + 2 <= b.end) {
@@ -2631,6 +2724,7 @@ function decodeReplay(buffer, progress = () => {}) {
       check(stop <= b.end);
       if (sub && rep && length) {
         const label = names.get(sub);
+        if (!a.static) vehiclePart(a, sub, b, stop);
         if (label === "SQCaptureZone" && a.static)
           extraComponent(a, b, sub, stop, false);
         if (
@@ -3107,6 +3201,23 @@ function decodeReplay(buffer, progress = () => {}) {
     delete o.controller;
     delete o.placer;
   }
+  // A structure always belongs to the side of its radio, also when its builder is unknown.
+  const radioSides = new Map(objects.map((o) => [o.id, o.side]));
+  for (const o of objects) if (!o.side && radioSides.get(o.fob)) o.side = radioSides.get(o.fob);
+  // Full health is what a part reports when its vehicle appears. A part that is first heard
+  // of after damage takes it from the same part of the same vehicle type, or stays unknown.
+  const fullHealth = new Map();
+  for (const a of actors.values())
+    for (const part of a.parts || []) {
+      const key = a.name + part.name;
+      if (part.hp[1] > 0 && part.hp[0] - a.points[0] < 1500)
+        fullHealth.set(key, Math.max(fullHealth.get(key) || 0, part.hp[1]));
+    }
+  for (const a of actors.values())
+    for (const part of a.parts || []) {
+      const full = fullHealth.get(a.name + part.name);
+      if (full && part.hp.every((v, i) => !(i % 2) || v <= full + 0.5)) part.full = full;
+    }
   const tracks = [];
   for (const a of actors.values())
     if (a.points.length) {
@@ -3298,6 +3409,34 @@ function habState(hab, radio, t) {
     (v, i, h) => i % 2 === 0 && v >= hab.spawn && v <= t && h[i + 1] === 0,
   );
   return counted && valueAt(radio.timer, t) === 0 ? "open" : "waiting";
+}
+// Damage to a vehicle, grouped into blows. Losses less than 300 ms apart belong together.
+// The shooter is named only when every matched impact on the vehicle names the same player.
+function vehicleBlows(match, a) {
+  const steps = [];
+  const drops = (list, part) => {
+    for (let i = 2; i < (list?.length || 0); i += 2)
+      if (list[i - 1] - list[i + 1] >= 0.5) steps.push({ ms: list[i], part, loss: list[i - 1] - list[i + 1] });
+  };
+  drops(a.hp);
+  for (const part of a.parts || []) drops(part.hp, part);
+  steps.sort((x, y) => x.ms - y.ms);
+  const blows = [];
+  let last = -Infinity;
+  for (const { ms, part, loss } of steps) {
+    if (ms - last > 300) blows.push({ ms, end: ms, hull: 0, parts: new Map() });
+    const blow = blows.at(-1);
+    blow.end = last = ms;
+    if (part) blow.parts.set(part, (blow.parts.get(part) || 0) + loss);
+    else blow.hull += loss;
+  }
+  const impacts = match.contacts.filter((c) => c.target === a.id);
+  for (const blow of blows) {
+    const by = new Set(impacts.filter((c) => c.ms >= blow.ms - 300 && c.ms <= blow.end + 300).map((c) => c.state));
+    if (by.size === 1) [blow.by] = by;
+    blow.parts = [...blow.parts].map(([part, loss]) => ({ part, loss }));
+  }
+  return blows;
 }
 // Who brought a radio down, from its last full health to its end. A shovel takes 6 or 12
 // points every 1.44 s and its user stands within 1.5 m. Shells name their shooter themselves.
@@ -3600,7 +3739,7 @@ function summarize(match) {
     ),
   };
 }
-if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt });
+if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt, vehicleBlows });
 </script>
     <script>"use strict";
 const $ = (id) => document.getElementById(id),
@@ -4506,10 +4645,12 @@ function panel(active) {
     hp == null ? "HP –" : Math.max(0, hp).toFixed(0) + " HP",
     at(a.wounds) && say("unit.wounded"),
     active && activeRide.has(a.owner) && say("unit.riding"),
+    a.vehicle && at(a.engine) != null && say(at(a.engine) ? "unit.engineOn" : "unit.engineOff"),
     active ? Math.round((active.yaw + 360) % 360) + "°" : say("unit.nowhere"),
   ]
     .filter(Boolean)
     .join(", ");
+  partsPanel(a);
   const flight = $("flight");
   flight.hidden = !active?.a.air;
   if (active?.a.air) {
@@ -4574,6 +4715,35 @@ function panel(active) {
   tracePanel(detail ? e?.[4]?.trace : undefined);
   $("detail").textContent = detail;
   $("source").hidden = !(detail && e?.[4]?.source && tracks.has(e[4].source));
+}
+const partText = (part) => {
+  const side = /(?:_L\d|Left)/.test(part.name) ? "Left" : "Right",
+    number = part.name.match(/_[LR](\d+)$/)?.[1];
+  if (part.kind === "wheel" || part.kind === "track") return say("part." + part.kind + side, { i: number });
+  return say("part." + (part.kind === "rotor" ? (/^Main/.test(part.name) ? "mainRotor" : "tailRotor") : part.kind));
+};
+// Every part the recording reports for the chosen vehicle, with its health at this moment.
+function partsPanel(a) {
+  // Wheels and tracks first, left beside right.
+  const order = ({ kind, name }) =>
+    (kind === "wheel" || kind === "track" ? "0" : "1" + kind) + (name.match(/\d+$/)?.[0] || "") + (/_L|Left/.test(name) ? "a" : "b");
+  const known = (a.parts || [])
+      .filter((part) => at(part.hp) != null)
+      .sort((p, q) => order(p).localeCompare(order(q))),
+    box = $("parts");
+  box.hidden = !known.length;
+  box.replaceChildren(
+    ...known.map((part) => {
+      const hp = Math.max(0, at(part.hp)),
+        share = part.full ? hp / part.full : hp ? 1 : 0,
+        row = make("div", null, hp < 1 ? "gone" : share < 0.995 ? "hurt" : "");
+      row.style.setProperty("--left", 100 * share + "%");
+      row.style.setProperty("--state", share < 0.35 ? "var(--dead)" : share < 0.995 ? "var(--down)" : "var(--up)");
+      row.append(make("span", partText(part)), make("span", hp < 1 ? say("part.gone") : fmt(Math.round(hp))));
+      if (part.full || !hp) row.append(make("i"));
+      return row;
+    }),
+  );
 }
 function fireFrame() {
   if (!$("fire").checked) return;
@@ -5009,6 +5179,18 @@ function unitControls(a) {
     n.textContent = label;
     el.append(n);
   }
+  function history(label, rows) {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", label);
+    select.add(new Option(label, ""));
+    rows.forEach(([ms, text], i) => select.add(new Option(clock(ms) + "  " + text, i)));
+    select.onchange = () => {
+      const go = rows[select.value]?.[2];
+      select.value = "";
+      go?.();
+    };
+    el.append(select);
+  }
   if (a.vehicle) {
     note(say("ride.count", { n: passengers.length }));
     for (const ride of passengers) {
@@ -5017,6 +5199,24 @@ function unitControls(a) {
         focusUnit(occupant),
       );
     }
+    const blows = (a.blows ??= vehicleBlows(match, a));
+    if (blows.length)
+      history(say("blow.history", { n: blows.length }), blows.map((blow) => [
+        blow.ms,
+        [
+          blow.hull >= 0.5 && say("blow.hull") + " −" + Math.round(blow.hull),
+          ...blow.parts.map(({ part, loss }) => partText(part) + " −" + Math.round(loss)),
+          blow.by && say("take.shot", { names: personName(blow.by) }),
+        ]
+          .filter(Boolean)
+          .join(", "),
+        () => {
+          playing = false;
+          // Just after the last loss of the blow, so that the card shows the result.
+          time = blow.end;
+          focusUnit(a);
+        },
+      ]));
   } else if (p) {
     action(say("person.events"), () => byPlayer(p.id));
     const idx = p.lives.indexOf(a);
@@ -5037,30 +5237,15 @@ function unitControls(a) {
     if (idx + 1 < p.lives.length)
       action(say("person.next"), () => go(p.lives[idx + 1]));
     if (p.rides.length) {
-      const select = document.createElement("select");
-      select.setAttribute("aria-label", say("ride.historyLabel"));
-      select.add(new Option(say("ride.history", { n: p.rides.length }), ""));
-      p.rides.forEach((ride, j) =>
-        select.add(
-          new Option(
-            clock(ride.start) +
-              "  " +
-              role({ name: ride.role }) +
-              " #" +
-              ride.seat,
-            j,
-          ),
-        ),
-      );
-      select.onchange = () => {
-        if (!select.value) return;
-        const ride = p.rides[Number(select.value)];
-        select.value = "";
-        playing = false;
-        time = ride.start;
-        focusUnit(tracks.get(ride.soldier));
-      };
-      el.append(select);
+      history(say("ride.history", { n: p.rides.length }), p.rides.map((ride) => [
+        ride.start,
+        role({ name: ride.role }) + " #" + ride.seat,
+        () => {
+          playing = false;
+          time = ride.start;
+          focusUnit(tracks.get(ride.soldier));
+        },
+      ]));
     }
   }
 }

@@ -79,6 +79,17 @@ assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
   assert.deepEqual(s.bases.map((b) => [b.parts.length, b.ended, b.lost]), [[1, true, true], [0, true, false], [0, false, false]]);
   assert.deepEqual(s.moments.map((m) => [m.kind, m.ms]), [["base", 800], ["base", 900]]);
 }
+// Losses close in time are one blow, repairs are none, and two shooters leave it open.
+{
+  const wheel = { id: 5, name: "wheel_L1", kind: "wheel", hp: [0, 300, 1000, 200, 5000, 250, 9000, 100] },
+    truck = { id: 1, hp: [0, 750, 1200, 700, 5000, 750], parts: [wheel] },
+    hit = (ms, state, target = 1) => ({ ms, state, target });
+  const { vehicleBlows } = summarize;
+  const blows = vehicleBlows({ contacts: [hit(1100, 7), hit(1150, 7), hit(9000, 7), hit(9100, 8), hit(1100, 9, 2)] }, truck);
+  assert.deepEqual(blows.map((b) => [b.ms, b.hull, b.parts.map((p) => p.loss).join(), b.by]),
+    [[1000, 50, "100", 7], [9000, 0, "150", undefined]]);
+  assert.deepEqual(vehicleBlows({ contacts: [] }, { id: 3 }), []);
+}
 const expected = {
   2372649: [0, 730479, 190839, 45, 274, 24],
   694746: [2, 311059, 35782, 23, 230, 12],
@@ -326,6 +337,33 @@ for (const path of process.argv.slice(2)) {
   }
   if (expected[r.packets])
     assert.equal(r.objects.filter((o) => o.fob && !o.by).length, r.packets === 1780376 ? 1 : 0);
+  // Vehicle parts: health stays within the full value, and most losses coincide with an
+  // impact message that names the very same part. That message is decoded separately.
+  {
+    const touched = new Map();
+    for (const shot of r.shots)
+      for (const x of shot.effects || [])
+        if (x) touched.set(x.component, [...(touched.get(x.component) || []), shot.ms]);
+    const parts = r.tracks.flatMap((a) => a.parts || []);
+    let losses = 0, seen = 0;
+    for (const part of parts)
+      for (let i = 0; i < part.hp.length; i += 2) {
+        assert(part.hp[i + 1] > -1 && part.hp[i + 1] <= 5000);
+        if (part.full) assert(part.hp[i + 1] <= part.full + 0.5);
+        if (!i || part.hp[i + 1] >= part.hp[i - 1]) continue;
+        losses++;
+        if (touched.get(part.id)?.some((t) => Math.abs(t - part.hp[i]) <= 300)) seen++;
+      }
+    const expectedParts = {
+      2372649: [252, 313, 293, 331],
+      694746: [136, 76, 71, 145],
+      759873: [158, 68, 62, 112],
+      1780376: [271, 424, 373, 542],
+    };
+    if (expectedParts[r.packets])
+      assert.deepEqual([parts.length, losses, seen, r.tracks.filter((a) => a.vehicle)
+        .reduce((n, a) => n + summarize.vehicleBlows(r, a).length, 0)], expectedParts[r.packets]);
+  }
   const expectedV11 = {
     2372649: [10, 3, 3, 43, { open: 102 }, 534, 445],
     694746: [3, 1, 0, 5, { open: 30 }, 164, 148],

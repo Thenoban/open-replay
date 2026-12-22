@@ -130,7 +130,7 @@ const { chromium } = require("playwright-core"),
       for (const [code, word] of [["de", "Verwundet"], ["ru", "Ранение"], ["en", "Wounded"], ["tr", "Yaralanma"]]) {
         await page.locator("#language").selectOption(code);
         assert.deepEqual(await keep(), before, code);
-        assert((await page.locator("#events .current").innerText()).includes(word));
+        assert((await page.locator("#events .current").textContent()).includes(word));
         assert((await page.locator("#detail").innerText()).startsWith(word));
         assert(!(await page.locator("#viewer").evaluate((el) => el.textContent))
           .match(/\b(unit|event|hab|base|take|moment|contact|kit|tally)\.[a-z]|undefined|NaN|\{\w+\}/));
@@ -377,6 +377,26 @@ const { chromium } = require("playwright-core"),
         jump(lives[0].enter);
         if (selected !== lives[0]) throw Error("Reverse follow");
       });
+      // The card of a damaged vehicle lists its parts, and its history jumps to a blow.
+      await page.evaluate(() => {
+        const hurt = (p) => p.hp.some((v, i) => i % 2 && i > 1 && v < p.hp[i - 2]);
+        const a = match.tracks.find((x) => x.vehicle && x.parts?.some(hurt));
+        time = a.points[0];
+        focusUnit(a);
+      });
+      const damage = page.locator("#connections select");
+      assert.match(await damage.getAttribute("aria-label"), /^Hasar geçmişi \(\d+\)$/);
+      const blow = await page.evaluate(() => selected.blows.findIndex((b) => b.parts.length));
+      await damage.selectOption(String(blow));
+      assert(await page.evaluate((i) => {
+        const b = selected.blows[i], rows = [...$("parts").children];
+        return time === b.end && !$("parts").hidden && rows.some((r) => r.className) &&
+          rows.length === selected.parts.filter((p) => p.hp[0] <= time).length &&
+          /Motor/.test($("health").textContent + $("parts").textContent);
+      }, blow));
+      if (process.env.CAPTURE_PARTS)
+        await page.screenshot({ path: process.env.CAPTURE_PARTS + (await page.evaluate(() => match.packets)) + ".png" });
+      await page.evaluate(() => focusUnit(match.tracks.find((a) => a.owner && people.get(a.owner)?.lives.length > 1)));
       await page
         .locator("#connections button")
         .filter({ hasText: "Oyuncunun olayları" })

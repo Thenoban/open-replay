@@ -22,6 +22,34 @@ function habState(hab, radio, t) {
   );
   return counted && valueAt(radio.timer, t) === 0 ? "open" : "waiting";
 }
+// Damage to a vehicle, grouped into blows. Losses less than 300 ms apart belong together.
+// The shooter is named only when every matched impact on the vehicle names the same player.
+function vehicleBlows(match, a) {
+  const steps = [];
+  const drops = (list, part) => {
+    for (let i = 2; i < (list?.length || 0); i += 2)
+      if (list[i - 1] - list[i + 1] >= 0.5) steps.push({ ms: list[i], part, loss: list[i - 1] - list[i + 1] });
+  };
+  drops(a.hp);
+  for (const part of a.parts || []) drops(part.hp, part);
+  steps.sort((x, y) => x.ms - y.ms);
+  const blows = [];
+  let last = -Infinity;
+  for (const { ms, part, loss } of steps) {
+    if (ms - last > 300) blows.push({ ms, end: ms, hull: 0, parts: new Map() });
+    const blow = blows.at(-1);
+    blow.end = last = ms;
+    if (part) blow.parts.set(part, (blow.parts.get(part) || 0) + loss);
+    else blow.hull += loss;
+  }
+  const impacts = match.contacts.filter((c) => c.target === a.id);
+  for (const blow of blows) {
+    const by = new Set(impacts.filter((c) => c.ms >= blow.ms - 300 && c.ms <= blow.end + 300).map((c) => c.state));
+    if (by.size === 1) [blow.by] = by;
+    blow.parts = [...blow.parts].map(([part, loss]) => ({ part, loss }));
+  }
+  return blows;
+}
 // Who brought a radio down, from its last full health to its end. A shovel takes 6 or 12
 // points every 1.44 s and its user stands within 1.5 m. Shells name their shooter themselves.
 // Only the side that can have done it is credited: enemies when it is lost, else its own team.
@@ -323,4 +351,4 @@ function summarize(match) {
     ),
   };
 }
-if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt });
+if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt, vehicleBlows });

@@ -214,6 +214,7 @@ function decodeReplay(buffer, progress = () => {}) {
       if (key === "ReplicatedMovement" && (a.side || a.vehicle)) move(a, b);
       if (a.placement) structure(a.placement, key, b, size);
       if (key === "ClaimedBySquad") history(a, "claim", b.pk());
+      if (key === "bIsEngineActive" && size === 1) history(a, "engine", b.read(1));
       if (a.name === "SQSquadState" && key === 253 && size === 32)
         squadNumbers.set(a.id, b.read(32));
       if (key === "ParentSeatComponent") history(a, "mount", b.pk());
@@ -750,6 +751,44 @@ function decodeReplay(buffer, progress = () => {}) {
       q.pos = end;
     }
   }
+  // Vehicle parts keep their own health. A part is named after its place, its class only
+  // follows from that name, so the field number is looked up in every class it can have.
+  const partKinds = [
+      [/^EngineComponent/, "engine", ["SQVehicleEngine", "SQRotorComponent"]],
+      [/wheel_[LR]\d+$/i, "wheel", ["SQVehicleWheel"]],
+      [/^Track(Left|Right)Component/, "track", ["SQVehicleTrack"]],
+      [/^Ammo(Rack)?Component/, "ammo", ["SQVehicleAmmoBox"]],
+      [/^(Main|Tail)RotorComponent/, "rotor", ["SQRotorBladesComponent"]],
+    ],
+    partIds = new Map();
+  function vehiclePart(a, sub, b, stop) {
+    const name = names.get(sub),
+      kind = partKinds.find(([pattern]) => pattern.test(name));
+    if (!kind) return;
+    const fields = new Set();
+    for (const type of kind[2])
+      for (const [field, label] of schemas.get(type) || []) if (label === "Health") fields.add(field);
+    if (fields.size !== 1) return;
+    const q = new Bits(b.data, b.pos + 1, stop);
+    while (q.pos < stop) {
+      const h = q.pk();
+      if (!h) break;
+      const n = q.pk(),
+        end = q.pos + n;
+      check(end <= stop);
+      if (fields.has(h) && n === 32) {
+        const hp = real(q);
+        if (Number.isFinite(hp)) {
+          if (!partIds.has(sub)) {
+            partIds.set(sub, { id: sub, name, kind: kind[1] });
+            (a.parts ??= []).push(partIds.get(sub));
+          }
+          history(partIds.get(sub), "hp", hp);
+        }
+      }
+      q.pos = end;
+    }
+  }
   function vehicleBlocks(a, stream) {
     const b = new Bits(stream.data, stream.pos, stream.end);
     while (b.pos + 2 <= b.end) {
@@ -776,6 +815,7 @@ function decodeReplay(buffer, progress = () => {}) {
       check(stop <= b.end);
       if (sub && rep && length) {
         const label = names.get(sub);
+        if (!a.static) vehiclePart(a, sub, b, stop);
         if (label === "SQCaptureZone" && a.static)
           extraComponent(a, b, sub, stop, false);
         if (
@@ -1255,6 +1295,20 @@ function decodeReplay(buffer, progress = () => {}) {
   // A structure always belongs to the side of its radio, also when its builder is unknown.
   const radioSides = new Map(objects.map((o) => [o.id, o.side]));
   for (const o of objects) if (!o.side && radioSides.get(o.fob)) o.side = radioSides.get(o.fob);
+  // Full health is what a part reports when its vehicle appears. A part that is first heard
+  // of after damage takes it from the same part of the same vehicle type, or stays unknown.
+  const fullHealth = new Map();
+  for (const a of actors.values())
+    for (const part of a.parts || []) {
+      const key = a.name + part.name;
+      if (part.hp[1] > 0 && part.hp[0] - a.points[0] < 1500)
+        fullHealth.set(key, Math.max(fullHealth.get(key) || 0, part.hp[1]));
+    }
+  for (const a of actors.values())
+    for (const part of a.parts || []) {
+      const full = fullHealth.get(a.name + part.name);
+      if (full && part.hp.every((v, i) => !(i % 2) || v <= full + 0.5)) part.full = full;
+    }
   const tracks = [];
   for (const a of actors.values())
     if (a.points.length) {

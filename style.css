@@ -155,6 +155,11 @@ aside h4:first-child { margin-top: 10px; }
 #role, #stats, #connections div, #flightClock { color: var(--soft); }
 #health { font: 15px var(--din); }
 #detail { margin-top: 4px; }
+#parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px 16px; margin-top: 8px; }
+#parts div { display: grid; grid-template-columns: 1fr auto; color: var(--soft); }
+#parts span:last-of-type { font-family: var(--din); font-variant-numeric: tabular-nums; }
+#parts i { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--state) var(--left), var(--line) 0); }
+#parts .hurt, #parts .gone { color: var(--text); }
 #altitude { display: block; width: 100%; height: 45px; margin-top: 6px; background: var(--ground); border-radius: 4px; cursor: crosshair; }
 #source { margin-top: 8px; }
 #info button { background: #3b4448; padding: 5px 10px; font-size: 13px; }

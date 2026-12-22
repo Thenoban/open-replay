@@ -902,10 +902,12 @@ function panel(active) {
     hp == null ? "HP –" : Math.max(0, hp).toFixed(0) + " HP",
     at(a.wounds) && say("unit.wounded"),
     active && activeRide.has(a.owner) && say("unit.riding"),
+    a.vehicle && at(a.engine) != null && say(at(a.engine) ? "unit.engineOn" : "unit.engineOff"),
     active ? Math.round((active.yaw + 360) % 360) + "°" : say("unit.nowhere"),
   ]
     .filter(Boolean)
     .join(", ");
+  partsPanel(a);
   const flight = $("flight");
   flight.hidden = !active?.a.air;
   if (active?.a.air) {
@@ -970,6 +972,35 @@ function panel(active) {
   tracePanel(detail ? e?.[4]?.trace : undefined);
   $("detail").textContent = detail;
   $("source").hidden = !(detail && e?.[4]?.source && tracks.has(e[4].source));
+}
+const partText = (part) => {
+  const side = /(?:_L\d|Left)/.test(part.name) ? "Left" : "Right",
+    number = part.name.match(/_[LR](\d+)$/)?.[1];
+  if (part.kind === "wheel" || part.kind === "track") return say("part." + part.kind + side, { i: number });
+  return say("part." + (part.kind === "rotor" ? (/^Main/.test(part.name) ? "mainRotor" : "tailRotor") : part.kind));
+};
+// Every part the recording reports for the chosen vehicle, with its health at this moment.
+function partsPanel(a) {
+  // Wheels and tracks first, left beside right.
+  const order = ({ kind, name }) =>
+    (kind === "wheel" || kind === "track" ? "0" : "1" + kind) + (name.match(/\d+$/)?.[0] || "") + (/_L|Left/.test(name) ? "a" : "b");
+  const known = (a.parts || [])
+      .filter((part) => at(part.hp) != null)
+      .sort((p, q) => order(p).localeCompare(order(q))),
+    box = $("parts");
+  box.hidden = !known.length;
+  box.replaceChildren(
+    ...known.map((part) => {
+      const hp = Math.max(0, at(part.hp)),
+        share = part.full ? hp / part.full : hp ? 1 : 0,
+        row = make("div", null, hp < 1 ? "gone" : share < 0.995 ? "hurt" : "");
+      row.style.setProperty("--left", 100 * share + "%");
+      row.style.setProperty("--state", share < 0.35 ? "var(--dead)" : share < 0.995 ? "var(--down)" : "var(--up)");
+      row.append(make("span", partText(part)), make("span", hp < 1 ? say("part.gone") : fmt(Math.round(hp))));
+      if (part.full || !hp) row.append(make("i"));
+      return row;
+    }),
+  );
 }
 function fireFrame() {
   if (!$("fire").checked) return;
@@ -1405,6 +1436,18 @@ function unitControls(a) {
     n.textContent = label;
     el.append(n);
   }
+  function history(label, rows) {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", label);
+    select.add(new Option(label, ""));
+    rows.forEach(([ms, text], i) => select.add(new Option(clock(ms) + "  " + text, i)));
+    select.onchange = () => {
+      const go = rows[select.value]?.[2];
+      select.value = "";
+      go?.();
+    };
+    el.append(select);
+  }
   if (a.vehicle) {
     note(say("ride.count", { n: passengers.length }));
     for (const ride of passengers) {
@@ -1413,6 +1456,24 @@ function unitControls(a) {
         focusUnit(occupant),
       );
     }
+    const blows = (a.blows ??= vehicleBlows(match, a));
+    if (blows.length)
+      history(say("blow.history", { n: blows.length }), blows.map((blow) => [
+        blow.ms,
+        [
+          blow.hull >= 0.5 && say("blow.hull") + " −" + Math.round(blow.hull),
+          ...blow.parts.map(({ part, loss }) => partText(part) + " −" + Math.round(loss)),
+          blow.by && say("take.shot", { names: personName(blow.by) }),
+        ]
+          .filter(Boolean)
+          .join(", "),
+        () => {
+          playing = false;
+          // Just after the last loss of the blow, so that the card shows the result.
+          time = blow.end;
+          focusUnit(a);
+        },
+      ]));
   } else if (p) {
     action(say("person.events"), () => byPlayer(p.id));
     const idx = p.lives.indexOf(a);
@@ -1433,30 +1494,15 @@ function unitControls(a) {
     if (idx + 1 < p.lives.length)
       action(say("person.next"), () => go(p.lives[idx + 1]));
     if (p.rides.length) {
-      const select = document.createElement("select");
-      select.setAttribute("aria-label", say("ride.historyLabel"));
-      select.add(new Option(say("ride.history", { n: p.rides.length }), ""));
-      p.rides.forEach((ride, j) =>
-        select.add(
-          new Option(
-            clock(ride.start) +
-              "  " +
-              role({ name: ride.role }) +
-              " #" +
-              ride.seat,
-            j,
-          ),
-        ),
-      );
-      select.onchange = () => {
-        if (!select.value) return;
-        const ride = p.rides[Number(select.value)];
-        select.value = "";
-        playing = false;
-        time = ride.start;
-        focusUnit(tracks.get(ride.soldier));
-      };
-      el.append(select);
+      history(say("ride.history", { n: p.rides.length }), p.rides.map((ride) => [
+        ride.start,
+        role({ name: ride.role }) + " #" + ride.seat,
+        () => {
+          playing = false;
+          time = ride.start;
+          focusUnit(tracks.get(ride.soldier));
+        },
+      ]));
     }
   }
 }
