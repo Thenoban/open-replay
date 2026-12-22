@@ -14,7 +14,7 @@ Watch your Squad match again on a 2D map, in the browser. Open Replay reads the 
 2. Open the page and choose the file, or drop it on the page. Reading takes a few seconds.
 3. Click a key moment, or select a soldier on the map to follow them.
 
-Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it. It is the whole player in one file.
+Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it. It is the whole player in one file. Put the `assets` folder next to it to see the game's maps and icons.
 
 | Key | Action |
 |---|---|
@@ -44,7 +44,7 @@ Player names are hidden until you turn them on under Layers. Think of other peop
 - Tested with Squad 10.6.0 and 10.7.1. Recordings from other versions open with a warning, and some details may be missing or wrong.
 - Tested with four recordings of full matches: vanilla Tallil Outskirts, vanilla Narva and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
 - Tested in Chrome on Windows. Files can be up to 512 MiB.
-- The game's maps and icons are not included, because they belong to the game. Without them the player shows a movement density layer and its own symbols. If an `assets` folder with them lies next to the page, it uses them by itself.
+- The maps and icons come from the game and are in the `assets` folder. Without that folder the player shows a movement density layer and its own symbols. Maps from mods have no background.
 - Smoke from vehicle launchers and mortars is not shown, because the recording has no object for it. The size of a smoke circle is not a measurement.
 - Some values are estimates and the player labels them that way. Do not use the results as the only evidence for a ban.
 
@@ -72,4 +72,4 @@ The browser test expects a recording of a full match. Recordings are not part of
 
 ## License
 
-[MIT](LICENSE). This is an independent community project. It is not affiliated with or endorsed by Offworld Industries. Squad is their trademark.
+The code is under the [MIT](LICENSE) license. The images in `assets` are not: they belong to Offworld Industries and are only used here to show recordings of the game. This is an independent community project. It is not affiliated with or endorsed by Offworld Industries. Squad is their trademark.

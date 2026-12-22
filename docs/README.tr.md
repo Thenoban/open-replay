@@ -25,10 +25,10 @@ Dosya tarayıcında okunur, hiçbir yere yüklenmez. Hesap ve izleme yoktur. Say
 - Squad 10.6.0 ve 10.7.1 ile sınandı. Başka sürümlerin kayıtları uyarıyla açılır, bazı bilgiler eksik ya da yanlış olabilir.
 - Dört tam maç kaydıyla sınandı: Tallil Outskirts, Narva ve ikisi modlu bir Gorodok katmanı. Başka harita ve modlar denenmedi.
 - Windows'ta Chrome ile sınandı. Dosya en çok 512 MiB olabilir.
-- Oyunun haritalarını ve simgelerini içermez, çünkü bunlar oyuna aittir. Sayfanın yanında bunları taşıyan bir `assets` klasörü varsa kendiliğinden kullanır. Oyunun haritaları için kendi görüntünü de yükleyebilirsin.
+- Haritalar ve simgeler oyundan gelir ve `assets` klasöründedir. Yalnız `OpenReplay.html` dosyasını indirirsen, görünmeleri için bu klasör dosyanın yanında olmalı. Mod haritalarının arka planı yoktur.
 - Araç sis atıcısı ve havan sisi görünmez, çünkü kayıtta yoktur. Sis dairesinin büyüklüğü ölçüm değildir.
 - Bazı değerler tahmindir ve ekranda öyle yazar. Sonuçları tek başına ban kanıtı olarak kullanma.
 
 Yöntem ve ölçümler [teknik notlarda](teknik-notlar.tr.md). Dil ekleme ve geliştirme bilgisi [İngilizce sayfada](../README.md#add-a-language).
 
-[MIT](../LICENSE) lisanslıdır. Bağımsız bir topluluk projesidir, Offworld Industries ile bağlantısı yoktur.
+Kod [MIT](../LICENSE) lisanslıdır. `assets` klasöründeki görseller Offworld Industries'e aittir ve bu lisansa girmez. Bağımsız bir topluluk projesidir, Offworld Industries ile bağlantısı yoktur.

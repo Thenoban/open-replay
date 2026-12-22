@@ -2,13 +2,13 @@
 
 Bu dosya değerlerin nasıl okunduğunu ve nasıl sınandığını sürüm sürüm anlatır. Kısa tanıtım [README.tr.md](README.tr.md) içindedir. Eski bölümler yazıldıkları sürümün ekran adlarını kullanır, yeni karşılıkları V14 bölümündedir.
 
-Squad sunucu demoları için bağımsız, çevrimdışı 2B taktik oynatıcı. MIT lisanslıdır. Hesap, API, oyun kurulumu, veritabanı, paket yöneticisi veya sunucu gerekmez. Oyun veya oyun varlıkları dağıtılmaz. Bağımsız bir topluluk çalışmasıdır.
+Squad sunucu demoları için bağımsız, çevrimdışı 2B taktik oynatıcı. Kodu MIT lisanslıdır. Hesap, API, oyun kurulumu, veritabanı, paket yöneticisi veya sunucu gerekmez. `assets` klasöründeki harita ve simgeler Offworld Industries'e aittir ve lisansa girmez. Bağımsız bir topluluk çalışmasıdır.
 
 ## İzleme
 
 OpenReplay.html dosyasını masaüstü Chrome ile aç. Replay dosyası seç düğmesini kullan veya bir .replay dosyası bırak. Dosyanın analizi tamamlanınca oynatma başlar. Bir olayı seçerek o zamana git. Asker veya araca tıklayarak takip et. Sürükleyerek gez, tekerlekle yakınlaş. Boşluk tuşu oynatır veya durdurur, ok tuşları 10 saniye atlar. Hız 0,25× ile 32× arasındadır. Farklı demo seçildiğinde önceki oturum kapatılır.
 
-Üçgenler asker, kutular araç aktörleridir. Üstteki sayılar son bilet değerleridir. # işaretli numaralar maç içindeki aktörleri tanımlar. Aynı oyuncu yeniden doğduğunda başka bir aktör kullanabilir. Yoğunluk katmanı tüm maçtan saniyede en fazla bir örnek alır ve ilerideki konumları da gösterir. Bu katmanı kapatabilirsin. Izgara dünya koordinatlarını gösterir. Yol veya arazi haritası içermez.
+Üçgenler asker, kutular araç aktörleridir. Üstteki sayılar son bilet değerleridir. # işaretli numaralar maç içindeki aktörleri tanımlar. Aynı oyuncu yeniden doğduğunda başka bir aktör kullanabilir. Yoğunluk katmanı tüm maçtan saniyede en fazla bir örnek alır ve ilerideki konumları da gösterir. Bu katmanı kapatabilirsin. Izgara dünya koordinatlarını gösterir. V15'ten beri oyunun haritası arka planda durur.
 
 ## Kapsam
 
@@ -34,7 +34,7 @@ check.cjs isteğe bağlı yerel örnekler için kesik dosya denetimi ve bilinen 
 node browser-test.cjs OpenReplay.html a.replay b.replay
 ```
 
-Bu test bilinen maçlardaki yaralanma ve hareket verisini bekler. Tekrar dağıtımda LICENSE dosyasını koru. Kaynak ve örnek kod kapsamına üçüncü taraf oyun dosyaları, kayıtlar ve özel laboratuvar verileri girmez.
+Bu test bilinen maçlardaki yaralanma ve hareket verisini bekler. Tekrar dağıtımda LICENSE dosyasını koru. MIT lisansı `assets` klasöründeki oyun görsellerini kapsamaz. Depoya kayıtlar ve özel laboratuvar verileri girmez.
 
 
 ## V2 özellikleri
@@ -42,7 +42,7 @@ Bu test bilinen maçlardaki yaralanma ve hareket verisini bekler. Tekrar dağıt
 - Birimler sekmesi o anda konumu görülen asker ve araçları listeler. Arama alanı aktör numarası, sınıf ve İsimler açıkken kullanıcı adına göre filtreler. İsimler her dosyada kapalı başlar. Kayıtta bulunan adlar yerel bellekte işlenir. Ekran paylaşımında gizliliğe dikkat edin.
 - Seçilen birimin son bilinen HP değeri, yönü, yaralanma durumu, varsa manga nesne referansı ve o ana kadarki pozitif hasar olayı sayıları gösterilir. V3 sayaçları aynı oyuncu durumuna bağlanan askerleri birlikte sayar. V11 ile yerine manga numarası gösterilir, numarası bilinmeyende ağ kimliği kalır. HP boşsa başlangıç canı varsayılmaz. Yön aktörün gövde yönüdür.
 - Olay seçimi zamanı durdurur. Kaynağa geç düğmesi, kaynak aktörün hareket kaydı varsa etkinleşir. İsabet çizgileri HitInfo kaydındaki başlangıç ve temas konumudur. Çember işaretleri ekran efektidir, patlama yarıçapı ölçümü değildir. Anatomik bölge yalnız açıkça çözüldüğünde gösterilir.
-- Harita seç ile yerel, tam boyutlu bir PNG, JPEG veya WebP seçilebilir. 32 MiB üst sınır uygulanır. Görüntü bu oturumda geçerlidir. Tallil için yaklaşık ±234000 cm, Gorodok için ±203200 cm kullanılır. Kare görüntünün tüm haritayı kapsaması gerekir. Farklı kırpma veya mod ölçeği kaymaya neden olabilir. Harita dosyaları kaynak paketinde yoktur.
+- Harita seç ile yerel, tam boyutlu bir PNG, JPEG veya WebP seçilebilir. 32 MiB üst sınır uygulanır. Görüntü bu oturumda geçerlidir. Tallil için yaklaşık ±234000 cm, Gorodok için ±203200 cm kullanılır. Kare görüntünün tüm haritayı kapsaması gerekir. Farklı kırpma veya mod ölçeği kaymaya neden olabilir. V15'ten beri oyunun haritaları `assets` klasöründedir.
 - Veri tarihinde Actor ID eşleştirilir. Bir oyuncunun farklı doğuşları ayrı olabilir. Aynı maçın konumları, pozitif hasar kayıtları ve biletleri test edilir. Bağımsız sunucu loglarıyla kesin kabul yapılmadı. Kullanıcı adları, harita hizası, atış ve hasar bilgileri otomatik moderasyon kararı için yeterli değildir.
 
 
@@ -229,7 +229,7 @@ Ekrana eklenmeyen bulgular:
 - **Araç parçaları:** Motor, palet, tekerlek, rotor ve mühimmatlık canı parçanın kendi kaydından gelir. Alan numarası sabit değildir, kayıttaki şemadan bulunur. Parça kaybının 300 ms yakınında aynı parçayı adıyla yazan bir isabet arandı: Tallil 293/313, el 1 71/76, el 2 62/68, Narva 373/424.
 - **Darbe:** 300 ms içindeki kayıplar tek darbedir. Oyun canı ancak değişince gönderir, bu yüzden ilk darbenin büyüklüğü bilinmez. O satırda kayıp yerine kalan can yazar. Vuran, yalnız o anki isabetlerin hepsi aynı oyuncuyu gösteriyorsa yazılır.
 - **Yanma:** Yanan araç saniyede bir aynı miktarda, 2,5 ile 4,1 arasında gövde canı kaybeder. Bir saniye arayla gelen, eşit ve 2,3 ile 4,5 arasındaki gövde kayıpları tek "Yanma" satırıdır. Kayıt nedeni yazmaz, bu bir çıkarımdır. Başka büyüklükteki ya da ikisinde de vuranı yazan kayıplar birleştirilmez.
-- **Simge ve harita:** atlas.js, oyundaki sınıf adlarını simge adlarına bağlar ve haritaların kapladığı alanı verir. Görüntüler bu pakette yoktur. `assets/icons` ve `assets/maps` sayfanın (ya da OpenReplay.html dosyasının) yanındaysa kendiliğinden kullanılır. LICENSE oyun görüntülerini kapsamaz. Oskil ve Skorpo için oyunda birden çok ölçü bulundu, en sık geçeni kullanılır ve kayıtla sınanmadı.
+- **Simge ve harita:** atlas.js, oyundaki sınıf adlarını simge adlarına bağlar ve haritaların kapladığı alanı verir. Görüntüler oyundan alınmıştır. `assets/icons` ve `assets/maps` sayfanın (ya da OpenReplay.html dosyasının) yanındaysa kendiliğinden kullanılır. LICENSE oyun görüntülerini kapsamaz. Oskil ve Skorpo için oyunda birden çok ölçü bulundu, en sık geçeni kullanılır ve kayıtla sınanmadı.
 - **El bombası ve sis:** Her kaydın sahibi atan oyuncudur ve atış, atanın o anki konumundan en çok 2,8 m uzakta başlar (ortanca 0,7 m). Hasar kaydındaki patlama noktası atanın bombasına 2 m'den yakınsa o an kullanılır. Dört maçta 55 patlama böyle bulundu, uzaklığın ortancası 7 cm'nin altındadır. El bombaları atıştan 4,0 ile 4,13 sn sonra, VOG 3,12 sn sonra patlar. Hasar kaydı olmayan bombada patlama anı bu süreden hesaplanır.
 - **Sis:** Kayıt sisin yerini, rengini ve 120 saniyelik ömrünü verir, bulutun büyüklüğünü vermez. Haritadaki 10 m yarıçaplı daire simgedir. Araç sis atıcısı ve havan sisi için kayıtta nesne yoktur.
 - **Dron:** Yol, kayıttaki konumlardır. Pilot, dronun sahibi olan oyuncudur.
