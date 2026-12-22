@@ -48,7 +48,19 @@ function vehicleBlows(match, a) {
     if (by.size === 1) [blow.by] = by;
     blow.parts = [...blow.parts].map(([part, loss]) => ({ part, loss }));
   }
-  return blows;
+  // A burning vehicle loses the same 2.5 to 4 points of hull every second. Such a chain is
+  // one entry. More than that per second is a weapon.
+  const merged = [];
+  for (const blow of blows) {
+    const last = merged.at(-1);
+    if (last && blow.hull < 4.5 && !blow.parts.length && !last.parts.length && Math.abs(blow.hull - last.tick) < 0.15 && Math.abs(blow.ms - last.end - 1000) < 200) {
+      last.burning = true;
+      last.hull += blow.hull;
+      last.end = blow.end;
+      last.by = undefined;
+    } else merged.push(Object.assign(blow, { tick: blow.hull }));
+  }
+  return merged;
 }
 // Who brought a radio down, from its last full health to its end. A shovel takes 6 or 12
 // points every 1.44 s and its user stands within 1.5 m. Shells name their shooter themselves.

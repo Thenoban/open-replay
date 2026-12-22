@@ -412,6 +412,35 @@ const { chromium } = require("playwright-core"),
         jump(lives[0].enter);
         if (selected !== lives[0]) throw Error("Reverse follow");
       });
+      // Grenades, drones and squads on the map and in the players tab.
+      assert.equal(await page.evaluate(() => {
+        const before = [time, panX, panY, zoom];
+        const drawn = match.air.map((item) => {
+          time = item.kind === "uav" ? item.arrived + 5000 : item.start + 1500;
+          if (time >= item.end) return true;
+          const at = item.kind === "uav" ? uavPlace(item, time) : { x: item.points[1], y: item.points[2] };
+          if (item.kind === "uav" && Math.abs(Math.hypot(at.x - item.points[1], at.y - item.points[2]) - item.radius) > 1) return false;
+          [panX, panY] = [at.x, at.y];
+          let strokes = 0;
+          const real = ctx.stroke;
+          ctx.stroke = function () { strokes++; return real.call(this); };
+          looseFrame();
+          ctx.stroke = real;
+          return strokes > 0;
+        });
+        [time, panX, panY, zoom] = before;
+        paint();
+        return drawn.every(Boolean) && drawn.length === match.air.length;
+      }), true);
+      await page.locator("#unitsTab").click();
+      await page.locator("#squadsMode").click();
+      const cards = await page.evaluate(() => [document.querySelectorAll("#squads .squad").length,
+        Object.values(match.squads).filter((s) => s.start <= time && time < s.end).length]);
+      assert(cards[0] > 5 && cards[0] === cards[1], cards.join());
+      assert.match(await page.locator("#squads .squad").first().innerText(), /Manga \d+[\s\S]*kişi[\s\S]*(Lider|Komutan): Oyuncu \d+/);
+      if (process.env.CAPTURE_PARTS)
+        await page.screenshot({ path: process.env.CAPTURE_PARTS + "squads-" + (await page.evaluate(() => match.packets)) + ".png" });
+      await page.locator("#eventTab").click();
       // The card of a damaged vehicle lists its parts, and its history jumps to a blow.
       await page.evaluate(() => {
         const hurt = (p) => p.hp.some((v, i) => i % 2 && i > 1 && v < p.hp[i - 2]);

@@ -125,12 +125,42 @@ function decodeReplay(buffer, progress = () => {}) {
       check(this.pos <= this.end);
     }
   }
-  function move(a, b) {
+  // Thrown items, drones and command aircraft. Extra detail: one that cannot be read is
+  // counted and left out, the match still opens.
+  const looseKind = (name) =>
+    /^BP_Proj_/.test(name) ? "thrown" : /^BP_FlyingDrone_/.test(name) ? "drone" : /^BP_CommandActor_UAV_/.test(name) ? "uav" : null;
+  let looseErrors = 0;
+  function loose(a, key, b, size) {
+    const item = (a.loose ??= { id: a.id, name: a.name, kind: looseKind(a.name), start: ms, points: [] }),
+      number = () => real(b);
+    if (key === "ReplicatedMovement")
+      try {
+        // Drones send hundredths of a centimetre, the other two whole centimetres.
+        move(item, b, item.kind === "drone" ? 1 : 100);
+      } catch {
+        looseErrors++;
+      }
+    if (item.kind === "drone" && key === "Dead" && size === 1 && b.read(1)) item.dead ??= ms;
+    if (item.kind === "thrown" && (key === "G" || key === "B") && size === 32) (item.tint ??= {})[key] = number();
+    if (item.kind === "uav") {
+      if (key === "Distance" && size === 32) item.radius = number();
+      if (key === "Current Rotation" && size === 64) {
+        const low = b.read(32),
+          view = new DataView(new ArrayBuffer(8));
+        view.setUint32(0, low, true);
+        view.setUint32(4, b.read(32), true);
+        const angle = view.getFloat64(0, true);
+        if (Number.isFinite(angle)) (item.turn ??= []).push(ms, angle);
+      }
+      if (key === "Scaled In" && size === 1 && b.read(1)) item.arrived ??= ms;
+    }
+  }
+  function move(a, b, scale = 1) {
     const flag = b.read(4),
       n = b.read(6);
     check(n > 0 && n <= 31 && b.read(1) === 1, "error.position");
     const sign = 2 ** (n - 1),
-      coord = () => ((b.read(n) ^ sign) - sign) / 100;
+      coord = () => (((b.read(n) ^ sign) - sign) / 100) * scale;
     const x = coord(),
       y = coord(),
       z = coord();
@@ -144,7 +174,8 @@ function decodeReplay(buffer, progress = () => {}) {
       b.skip(1 + 3 * w);
     }
     check(b.pos + 1 === b.end, "error.movement");
-    check(++samples <= 5000000, "error.tooLarge");
+    if (a.kind) check(a.points.length < 600000);
+    else check(++samples <= 5000000, "error.tooLarge");
     a.points.push(ms, x, y, z, yaw, pitch);
   }
   // Optional HitInfo fields have multiple serialized tails. Never reuse a previous bone.
@@ -184,6 +215,16 @@ function decodeReplay(buffer, progress = () => {}) {
   function history(a, k, v) {
     (a[k] ??= []).push(ms, v);
   }
+  // An Unreal string that fills the whole field, without control and direction marks.
+  function text(b, size) {
+    if (size < 32 || size > 4128) return;
+    const n = b.read(32) | 0,
+      len = n < 0 ? -n * 2 : n;
+    if (!len || len * 8 !== size - 32) return;
+    const raw = new Uint8Array(len);
+    for (let j = 0; j < len; j++) raw[j] = b.read(8);
+    return (n < 0 ? wide : ascii).decode(raw).replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, 64);
+  }
   function properties(a, b) {
     if (b.end - b.pos < 2 || b.read(2) !== 3) return;
     const len = b.pk(),
@@ -212,6 +253,11 @@ function decodeReplay(buffer, progress = () => {}) {
       b.end = end;
       const key = schema.get(h);
       if (key === "ReplicatedMovement" && (a.side || a.vehicle)) move(a, b);
+      else if (looseKind(a.name)) {
+        const from = b.pos;
+        loose(a, key, b, size);
+        b.pos = from;
+      }
       if (a.placement) structure(a.placement, key, b, size);
       if (key === "ClaimedBySquad") history(a, "claim", b.pk());
       if (key === "bIsEngineActive" && size === 1) history(a, "engine", b.read(1));
@@ -236,6 +282,13 @@ function decodeReplay(buffer, progress = () => {}) {
         tickets.push([ms, a.id, b.read(32)]);
       if (a.name === "SQSquadState" && key === "TeamId" && size <= 32)
         teamIds.set(a.id, b.read(size));
+      if (a.name === "SQSquadState") {
+        a.since ??= ms;
+        if (key === "SquadCreatorName") a.founder = text(b, size);
+        if (key === "bIsLocked" && size === 1) history(a, "locked", b.read(1));
+        if (key === "bIsCommandSquad" && size === 1) history(a, "command", b.read(1));
+      }
+      if (a.name === "SQCommanderState" && key === "CurrentCommander") history(a, "commander", b.pk());
       if (a.name === "SQSquadState" && key === "LeaderState")
         history(a, "leader", b.pk());
       if (a.name === "SQPlayerState") {
@@ -263,18 +316,7 @@ function decodeReplay(buffer, progress = () => {}) {
           const n = real(b);
           if (Number.isFinite(n)) history(a, "score", n);
         }
-        if (key === "PlayerNamePrivate" && size >= 32 && size <= 4128) {
-          const n = b.read(32) | 0,
-            len = n < 0 ? -n * 2 : n;
-          if (len && len * 8 === size - 32) {
-            const raw = new Uint8Array(len);
-            for (let j = 0; j < len; j++) raw[j] = b.read(8);
-            a.alias = (n < 0 ? wide : ascii)
-              .decode(raw)
-              .replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "")
-              .slice(0, 64);
-          }
-        }
+        if (key === "PlayerNamePrivate") a.alias = text(b, size) ?? a.alias;
       }
       if (a.name === "SQTeamState" && teamCounters[key] && size === 32) {
         if (!totals.has(a.id)) totals.set(a.id, {});
@@ -956,6 +998,7 @@ function decodeReplay(buffer, progress = () => {}) {
           side: side?.[1] || side?.[2] || "",
           vehicle: false,
           points: [],
+          start: ms,
           end: duration,
         };
         actors.set(id, a);
@@ -1309,6 +1352,41 @@ function decodeReplay(buffer, progress = () => {}) {
       const full = fullHealth.get(a.name + part.name);
       if (full && part.hp.every((v, i) => !(i % 2) || v <= full + 0.5)) part.full = full;
     }
+  // The founder is stored as a name. Only an exact, single match becomes a player.
+  const squads = {},
+    named = new Map();
+  for (const a of actors.values())
+    if (a.name === "SQPlayerState" && a.alias) named.set(a.alias, [...(named.get(a.alias) || []), a.id]);
+  for (const a of actors.values()) {
+    if (a.name !== "SQSquadState" || a.since == null) continue;
+    const found = (named.get(a.founder) || []).filter((id) => actors.get(id).start <= a.since + 1000 && actors.get(id).end >= a.since);
+    squads[a.id] = { start: a.since, end: a.end, founder: found.length === 1 ? found[0] : undefined, locked: a.locked, command: a.command };
+  }
+  const commanders = [...actors.values()].filter((a) => a.commander).map((a) => a.commander);
+  const air = [];
+  for (const a of actors.values()) {
+    const item = a.loose;
+    if (!item?.points.length) continue;
+    // Its owner is the soldier who threw it, flew it or called it.
+    const users = [...(a.user || []), ...(a.holder || [])].filter((v, i) => i % 2 && actors.get(v)?.side);
+    if (users.length) item.by = users[0];
+    item.end = a.end;
+    // Hand grenades go off four seconds after the throw. A wounded soldier's record of the
+    // same blast gives the exact moment.
+    item.smoke = /smoke|_M18_|_L83/i.test(item.name);
+    if (item.kind === "thrown" && !item.smoke && /Frag|Grenade|RGD5|RGO|L109/.test(item.name)) {
+      const p = item.points;
+      const seen = events.find(
+        ([t, , kind, , d]) =>
+          kind === "hit" && d.center && d.source === item.by && t > item.start + 2500 && t < item.start + 6000 &&
+          [...p.keys()].some((i) => i % 6 === 0 && Math.hypot(p[i + 1] - d.center[0], p[i + 2] - d.center[1], p[i + 3] - d.center[2]) < 200),
+      );
+      item.blast = seen ? seen[0] : item.start + (/VOG/.test(item.name) ? 3120 : 4050);
+      item.seen = !!seen;
+    }
+    item.points = new Float32Array(item.points);
+    air.push(item);
+  }
   const tracks = [];
   for (const a of actors.values())
     if (a.points.length) {
@@ -1451,6 +1529,10 @@ function decodeReplay(buffer, progress = () => {}) {
     totals: Object.fromEntries(totals),
     outcome: outcome.ms == null ? null : outcome,
     objects,
+    air,
+    looseErrors,
+    squads,
+    commanders,
     rides,
     seatErrors,
     leaders: Object.fromEntries(
@@ -1463,6 +1545,7 @@ function decodeReplay(buffer, progress = () => {}) {
           a.id,
           {
             alias: a.alias,
+            end: a.end,
             squad: a.squad,
             pawn: a.pawn,
             seat: a.seat,

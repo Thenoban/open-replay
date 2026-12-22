@@ -439,8 +439,10 @@ function paint() {
   overviewFrame();
   fireFrame();
   effects();
+  looseFrame();
   panel(active);
   roster();
+  squadCards();
   const occupied = new Set();
   for (const { x, y, yaw, i, a } of visible) {
     const sx = X(x),
@@ -988,6 +990,7 @@ function panel(active) {
     squad && squadLabel(squad),
     // The squad leader kit already says it.
     leader && !/_SL/.test(kit || "") && say("unit.leader"),
+    id && match.commanders.some((h) => at(h) === id) && say("unit.commander"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -1094,6 +1097,160 @@ function partsPanel(a) {
       return row;
     }),
   );
+}
+// Grenades, smoke, drones and command aircraft, each with the way it came.
+const SMOKE_REACH = 1000;
+function looseFrame() {
+  if (!$("loose").checked) return;
+  ctx.save();
+  for (const item of match.air) {
+    if (time < item.start || time >= item.end) continue;
+    const { points: p } = item,
+      color = tracks.get(item.by)?.color || "#f2dc98";
+    if (item.kind === "uav") {
+      uavFrame(item, color);
+      continue;
+    }
+    const stop = item.kind === "drone" ? (item.dead ?? item.end) + 2000 : item.smoke ? item.end : (item.blast ?? p.at(-6)) + 900;
+    if (time > stop) continue;
+    let lo = 0,
+      hi = p.length / 6;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (p[mid * 6] <= time) lo = mid + 1;
+      else hi = mid;
+    }
+    const i = Math.max(0, lo - 1) * 6,
+      next = i + 6 < p.length && p[i + 6] - p[i] <= 500,
+      k = next ? (time - p[i]) / (p[i + 6] - p[i]) : 0,
+      x = X(next ? p[i + 1] + (p[i + 7] - p[i + 1]) * k : p[i + 1]),
+      y = Y(next ? p[i + 2] + (p[i + 8] - p[i + 2]) * k : p[i + 2]);
+    // A drone shows its whole way, a grenade only while it matters.
+    if (item.kind === "drone" || !item.smoke || time < p.at(-6) + 4000) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.75;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(X(p[1]), Y(p[2]));
+      for (let j = 6; j <= i; j += 6) ctx.lineTo(X(p[j + 1]), Y(p[j + 2]));
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    if (x < -60 || y < -60 || x > width + 60 || y > height + 60) continue;
+    ctx.save();
+    ctx.translate(x, y);
+    if (item.kind === "drone") {
+      if (time > (item.dead ?? Infinity)) ctx.globalAlpha = 0.45;
+      const pic = picture("map_handhelddrone", color);
+      if (pic) stamp(pic, 24);
+      else {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const [u, v] of [[6, 6], [6, -6]]) {
+          ctx.moveTo(-u, -v);
+          ctx.lineTo(u, v);
+        }
+        ctx.stroke();
+      }
+      looseLabel(say("loose.drone"), color);
+    } else if (item.smoke) {
+      const age = (time - item.start) / 1000,
+        left = (item.end - time) / 1000,
+        reach = Math.max(4, SMOKE_REACH * zoom * Math.min(1, 0.25 + age / 10));
+      ctx.globalAlpha = 0.55 * Math.min(1, left / 15);
+      ctx.fillStyle = item.tint
+        ? "rgb(255 " + Math.round(255 * (item.tint.G ?? 1)) + " " + Math.round(255 * (item.tint.B ?? 1)) + ")"
+        : "#e8ecec";
+      ctx.beginPath();
+      ctx.arc(0, 0, reach, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      const age = item.blast == null ? 0 : (time - item.blast) / 900;
+      ctx.fillStyle = "#ffce62";
+      ctx.strokeStyle = "#0b141b";
+      if (age > 0) {
+        ctx.globalAlpha = 1 - age;
+        ctx.strokeStyle = "#ffce62";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5 + 18 * age, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      if (age <= 0) ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function looseLabel(text, color) {
+  if (!$("tags").checked) return;
+  ctx.font = "600 11px system-ui";
+  ctx.textAlign = "center";
+  const w = ctx.measureText(text).width + 10;
+  ctx.fillStyle = "#09141de8";
+  ctx.fillRect(-w / 2, 13, w, 16);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, 25);
+}
+// The aircraft hangs on an arm that turns around the chosen point: the recording
+// carries that point, the length of the arm and its angle.
+function uavPlace(item, t) {
+  const { points: p, turn = [], radius } = item;
+  let lo = 0,
+    hi = turn.length / 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (turn[mid * 2] <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  if (!lo || !radius) return;
+  const i = lo * 2 - 2,
+    gap = turn[i + 2] - turn[i],
+    more = gap > 0 && gap <= 1000 ? ((turn[i + 3] - turn[i + 1]) * (t - turn[i])) / gap : 0,
+    angle = ((turn[i + 1] + more) * Math.PI) / 180;
+  return { x: p[1] - radius * Math.cos(angle), y: p[2] - radius * Math.sin(angle), heading: angle - Math.PI / 2 };
+}
+function uavFrame(item, color) {
+  const at = uavPlace(item, time);
+  if (!at) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.globalAlpha = 0.8;
+  ctx.setLineDash([8, 7]);
+  ctx.beginPath();
+  ctx.arc(X(item.points[1]), Y(item.points[2]), item.radius * zoom, 0, Math.PI * 2);
+  ctx.stroke();
+  // Before it arrives only the circle it will fly is shown.
+  if (time >= (item.arrived ?? Infinity)) {
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.translate(X(at.x), Y(at.y));
+    looseLabel(say("loose.uav"), color);
+    ctx.rotate(at.heading + Math.PI / 2);
+    const pic = picture("map_uav", color);
+    if (pic) stamp(pic, 34);
+    else {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.lineTo(8, 7);
+      ctx.lineTo(-8, 7);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 function fireFrame() {
   if (!$("fire").checked) return;
@@ -1216,6 +1373,56 @@ function roster() {
   if (!fragment.childNodes.length) fragment.append(make("p", say("roster.none")));
   box.replaceChildren(fragment);
 }
+// Every squad that exists at this moment, by side: size, leader, founder and lock.
+let squadTick = -1;
+function squadCards() {
+  const box = $("squads");
+  if (!showRoster || box.hidden) return;
+  const tick = Math.floor(time / 500);
+  if (squadTick === tick) return;
+  squadTick = tick;
+  const members = new Map();
+  for (const [id, player] of Object.entries(match.players)) {
+    const squad = time < player.end && at(player.squad);
+    if (squad) members.set(squad, [...(members.get(squad) || []), +id]);
+  }
+  const person = (id, label) => {
+    const b = make("button", label + ": " + personName(id));
+    b.onclick = () => {
+      const body = personAt.get(id);
+      if (body) focusUnit(body);
+      else byPlayer(id);
+    };
+    return b;
+  };
+  const rows = Object.entries(match.squads)
+    .filter(([, s]) => s.start <= time && time < s.end)
+    .map(([id, s]) => ({ id: +id, ...s, side: sideIndex.get(match.teamIds[id]), number: match.squadNumbers[id] }))
+    .sort((a, b) => a.number - b.number);
+  const out = document.createDocumentFragment();
+  for (const side of match.sides) {
+    const list = rows.filter((s) => s.side === side);
+    if (!list.length) continue;
+    out.append(make("strong", side + " (" + list.length + ")"));
+    for (const s of list) {
+      const card = make("section", null, "squad"),
+        size = members.get(s.id)?.length || 0,
+        leader = at(match.leaders[s.id]);
+      card.style.setProperty("--dot", colors[match.sides.indexOf(side) % 4]);
+      card.append(
+        make("b", squadLabel(s.id)),
+        make("span", [say("squad.size", { n: size }), at(s.locked) && say("squad.locked"), at(s.command) && say("squad.command")].filter(Boolean).join(", ")),
+      );
+      const names = make("div");
+      if (leader) names.append(person(leader, say(at(s.command) ? "unit.commander" : "unit.leader")));
+      if (s.founder && s.founder !== leader) names.append(person(s.founder, say("squad.founder")));
+      card.append(names);
+      out.append(card);
+    }
+  }
+  if (!out.childNodes.length) out.append(make("p", say("squad.none")));
+  box.replaceChildren(out);
+}
 function rosterNote(a) {
   if (a.vehicle) return "#" + a.id;
   const player = match.players[a.owner],
@@ -1231,7 +1438,7 @@ function rosterNote(a) {
 }
 // The players tab shows either who is on the map now or the final scoreboard.
 function peopleView(name) {
-  for (const id of ["roster", "board"]) {
+  for (const id of ["roster", "squads", "board"]) {
     $(id).hidden = id !== name;
     $(id + "Mode").classList.toggle("chosen", id === name);
     $(id + "Mode").setAttribute("aria-pressed", String(id === name));
@@ -1239,6 +1446,11 @@ function peopleView(name) {
   $("search").hidden = name !== "roster";
 }
 $("rosterMode").onclick = () => peopleView("roster");
+$("squadsMode").onclick = () => {
+  peopleView("squads");
+  squadTick = -1;
+  squadCards();
+};
 $("boardMode").onclick = () => peopleView("board");
 function tab(name) {
   for (const [id, view, button] of [
@@ -1258,7 +1470,9 @@ function tab(name) {
   ticketChart();
   rosterTick = -1;
   zoneStamp = null;
+  squadTick = -1;
   roster();
+  squadCards();
 }
 $("overviewTab").onclick = () => {
   tab("overview");
@@ -1271,13 +1485,14 @@ $("search").oninput = () => {
   roster();
 };
 $("names").onchange = () => {
+  squadTick = -1;
   rosterTick = -1;
   zoneStamp = null;
   list();
   playerTable();
   paint();
 };
-for (const key of ["art", "fire", "impacts", "tags"]) $(key).onchange = paint;
+for (const key of ["art", "fire", "impacts", "tags", "loose"]) $(key).onchange = paint;
 $("wide").onclick = () => {
   document.body.classList.toggle("wide");
   resize();
@@ -1562,6 +1777,7 @@ function unitControls(a) {
       history(say("blow.history", { n: blows.length }), blows.map((blow) => [
         blow.ms,
         [
+          blow.burning && say("blow.burning", { n: Math.round((blow.end - blow.ms) / 1000) + 1 }),
           blow.hull >= 0.5 && say("blow.hull") + " −" + Math.round(blow.hull),
           ...blow.parts.map(({ part, loss }) => partText(part) + " −" + Math.round(loss)),
           blow.by && say("take.shot", { names: personName(blow.by) }),
@@ -1749,6 +1965,33 @@ function setupZones() {
       focusUnit(a);
     };
     box.append(fly);
+  }
+  const machines = match.air.filter((item) => item.kind !== "thrown").sort((a, b) => a.start - b.start);
+  if (machines.length) {
+    box.append(make("h4", say("loose.title")));
+    const go = document.createElement("select");
+    go.id = "machines";
+    go.setAttribute("aria-label", say("loose.title"));
+    go.add(new Option(say("flights.go", { n: machines.length }), ""));
+    machines.forEach((item, i) => {
+      const owner = tracks.get(item.by);
+      go.add(new Option(clock(item.start) + " · " + [say("loose." + item.kind), owner && title(owner)].filter(Boolean).join(", "), i));
+    });
+    go.onchange = () => {
+      if (!go.value) return;
+      const item = machines[+go.value],
+        p = item.points;
+      go.value = "";
+      playing = false;
+      selected = focusEvent = null;
+      $("loose").checked = true;
+      time = item.arrived ?? item.start;
+      panX = p[1];
+      panY = p[2];
+      zoom = item.kind === "uav" ? Math.min(width, height) / (item.radius * 2.6) : match.fit * 4;
+      paint();
+    };
+    box.append(go);
   }
   const advanced = document.createElement("details");
   advanced.id = "advanced";

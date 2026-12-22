@@ -89,6 +89,13 @@ assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
   assert.deepEqual(blows.map((b) => [b.ms, b.hull, b.parts.map((p) => p.loss).join(), b.by]),
     [[1000, 50, "100", 7], [9000, 0, "150", undefined]]);
   assert.deepEqual(vehicleBlows({ contacts: [] }, { id: 3 }), []);
+  // Fire takes the same amount every second and becomes one entry, a new hit does not join it.
+  const burning = { id: 4, hp: [0, 300, 1000, 200, 2000, 197, 3000, 194, 4010, 191, 5000, 100] };
+  assert.deepEqual(vehicleBlows({ contacts: [] }, burning).map((b) => [b.ms, b.end, b.hull, !!b.burning]),
+    [[1000, 1000, 100, false], [2000, 4010, 9, true], [5000, 5000, 91, false]]);
+  // Equal hits of a weapon one second apart are not a fire.
+  const shelled = { id: 5, hp: [0, 300, 1000, 280, 2000, 260, 3000, 240] };
+  assert.equal(vehicleBlows({ contacts: [] }, shelled).length, 3);
 }
 const expected = {
   2372649: [0, 730479, 190839, 45, 274, 24],
@@ -355,14 +362,48 @@ for (const path of process.argv.slice(2)) {
         if (touched.get(part.id)?.some((t) => Math.abs(t - part.hp[i]) <= 300)) seen++;
       }
     const expectedParts = {
-      2372649: [252, 313, 293, 331],
-      694746: [136, 76, 71, 145],
-      759873: [158, 68, 62, 112],
-      1780376: [271, 424, 373, 542],
+      2372649: [252, 313, 293, 282],
+      694746: [136, 76, 71, 82],
+      759873: [158, 68, 62, 56],
+      1780376: [271, 424, 373, 293],
     };
     if (expectedParts[r.packets])
       assert.deepEqual([parts.length, losses, seen, r.tracks.filter((a) => a.vehicle)
         .reduce((n, a) => n + summarize.vehicleBlows(r, a).length, 0)], expectedParts[r.packets]);
+  }
+  // Thrown items start at the hand of the soldier the recording names, blasts match the
+  // damage they did, and every squad has its founder and at most nine members.
+  {
+    const track = new Map(r.tracks.map((a) => [a.id, a])), value = summarize.valueAt;
+    assert.equal(r.looseErrors, 0);
+    for (const item of r.air) {
+      const p = item.points, hand = track.get(item.by)?.points;
+      if (item.kind === "uav") { assert(item.radius > 5000 && item.arrived > item.start && item.turn.length > 100); continue; }
+      let i = 0;
+      while (i + 6 < hand.length && hand[i + 6] <= p[0]) i += 6;
+      assert(Math.hypot(p[1] - hand[i + 1], p[2] - hand[i + 2], p[3] - hand[i + 3]) < 300, item.name);
+      if (item.seen) assert(item.blast - item.start > 3000 && item.blast - item.start < 4200);
+    }
+    const squads = Object.entries(r.squads);
+    for (const [id, s] of squads)
+      for (let t = s.start; t < s.end; t += 60000)
+        assert(Object.values(r.players).filter((p) => t < p.end && value(p.squad, t) === +id).length <= 9);
+    for (const h of r.commanders)
+      for (let i = 0; i < h.length; i += 2) {
+        if (!h[i + 1]) continue;
+        const squad = value(r.players[h[i + 1]].squad, h[i] + 1000);
+        assert(value(r.squads[squad].command, h[i] + 1000) && value(r.leaders[squad], h[i] + 1000) === h[i + 1]);
+      }
+    const kinds = (k) => r.air.filter((a) => a.kind === k).length,
+      expectedAir = {
+        2372649: [128, 4, 1, 10, 31, 31, 2],
+        694746: [84, 0, 0, 13, 17, 17, 0],
+        759873: [97, 0, 0, 10, 15, 15, 0],
+        1780376: [164, 6, 1, 22, 23, 23, 2],
+      };
+    if (expectedAir[r.packets])
+      assert.deepEqual([kinds("thrown"), kinds("drone"), kinds("uav"), r.air.filter((a) => a.seen).length,
+        squads.length, squads.filter((s) => s[1].founder).length, r.commanders.length], expectedAir[r.packets]);
   }
   const expectedV11 = {
     2372649: [10, 3, 3, 43, { open: 102 }, 534, 445],

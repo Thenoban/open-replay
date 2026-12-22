@@ -184,7 +184,7 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 #tabs button:hover { color: var(--text); }
 #tabs .chosen { color: var(--text); border-bottom-color: var(--text); }
 #tabs button:focus-visible { outline-offset: -3px; }
-:is(#overview, #events, #zones, #roster, #board) { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #56616680 transparent; }
+:is(#overview, #events, #zones, #roster, #squads, #board) { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #56616680 transparent; }
 #overview, #zones { padding: 4px 14px 16px; }
 aside h4 { font: 600 15px/1.3 var(--din); margin: 18px 0 8px; }
 aside h4:first-child { margin-top: 10px; }
@@ -254,8 +254,9 @@ aside h4:first-child { margin-top: 10px; }
 /* Players */
 #people { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #peopleMode { display: flex; gap: 2px; padding: 12px 14px; }
-#peopleMode button { flex: 1; padding: 6px 8px; color: var(--soft); border-radius: 6px 0 0 6px; }
-#peopleMode button + button { border-radius: 0 6px 6px 0; }
+#peopleMode button { flex: 1 1 auto; padding: 6px 8px; color: var(--soft); border-radius: 0; }
+#peopleMode button:first-child { border-radius: 6px 0 0 6px; }
+#peopleMode button:last-child { border-radius: 0 6px 6px 0; }
 #peopleMode .chosen { background: var(--text); color: var(--ground); }
 #search { margin: 0 14px 8px; padding: 8px 11px; border-radius: 6px; background: var(--ground); border: 1px solid var(--line); }
 #roster strong { display: block; padding: 10px 14px 4px; font: 600 15px var(--din); }
@@ -279,6 +280,12 @@ aside h4:first-child { margin-top: 10px; }
 #players td { text-align: right; font: 15px var(--din); font-variant-numeric: tabular-nums; }
 #morePlayers { width: 100%; margin-top: 10px; }
 #versionNote { border-left: 3px solid var(--down); color: var(--soft); font-size: 13px; margin: 0 0 14px; padding: 2px 0 2px 10px; }
+.squad { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 14px 6px; padding: 8px 12px; background: var(--raised); border-left: 3px solid var(--dot); border-radius: 4px; }
+.squad span { color: var(--soft); text-align: right; }
+.squad div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.squad button { background: none; padding: 2px 0; font-size: 13px; color: var(--soft); text-align: left; }
+.squad button:hover { color: var(--text); text-decoration: underline; }
+#squads strong { display: block; padding: 12px 14px 6px; }
 #woundNote { color: var(--soft); font-size: 13px; margin: 14px 0 0; }
 
 /* Objectives, FOBs, raw data */
@@ -458,6 +465,10 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
               <li><svg data-icon="map_transporthelo" viewBox="0 0 28 20" aria-hidden="true"><circle cx="15" cy="10" r="8.5" fill="none" stroke="#fff" stroke-width="1.3"/><ellipse cx="15" cy="10" rx="7" ry="3" fill="#56caff"/><path d="M2 9h7v2H2z" fill="#56caff"/></svg><span data-i18n="legend.air"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="7" fill="#a33035"/><path d="M14 6v8M10 10h8" stroke="#fff" stroke-width="2"/></svg><span data-i18n="legend.wounded"></span></li>
               <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M5 10l9-3 9 3-9 3z" fill="#ffce62"/></svg><span data-i18n="legend.shot"></span></li>
+              <li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M3 16Q9 3 15 10" fill="none" stroke="#56caff" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="17" cy="11" r="7" fill="#ffce6240" stroke="#ffce62" stroke-width="1.5"/><circle cx="17" cy="11" r="2.5" fill="#ffce62"/></svg><span data-i18n="legend.grenade"></span></li>
+              <li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="8" fill="#e8ecec90" stroke="#fff" stroke-width="1"/></svg><span data-i18n="legend.smoke"></span></li>
+              <li><svg data-icon="map_handhelddrone" viewBox="0 0 28 20" aria-hidden="true"><path d="M7 4l14 12M21 4L7 16" stroke="#56caff" stroke-width="2"/></svg><span data-i18n="legend.drone"></span></li>
+              <li><svg data-icon="map_uav" viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="8" fill="none" stroke="#56caff" stroke-dasharray="3 3"/><circle cx="21" cy="6" r="2.5" fill="#56caff"/></svg><span data-i18n="legend.uav"></span></li>
               <li id="legendZone"><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="5.5" fill="none" stroke="#56caff" stroke-width="2"/><path d="M14 1.5a8.5 8.5 0 0 1 0 17" fill="none" stroke="#ff9769" stroke-width="1.8"/></svg><span data-i18n="legend.zone"></span></li>
               <li><i class="mark bleeding">FOB</i><span data-i18n="legend.fob"></span></li>
               <li><i class="mark closed">HAB</i><span data-i18n="legend.hab"></span></li>
@@ -525,10 +536,12 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
         <div id="people" hidden>
           <div id="peopleMode">
             <button id="rosterMode" data-i18n="roster.title"></button>
+            <button id="squadsMode" data-i18n="squads.title"></button>
             <button id="boardMode" data-i18n="players.title"></button>
           </div>
           <input id="search" type="search" data-i18n-placeholder="search.placeholder" data-i18n-label="search.label" />
           <div id="roster"></div>
+          <div id="squads" hidden></div>
           <div id="board" hidden>
             <table id="players">
               <thead><tr>
@@ -583,6 +596,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
             <label><input id="objects" type="checkbox" checked /> <span data-i18n="layers.objects"></span></label>
             <label><input id="trails" type="checkbox" checked /> <span data-i18n="layers.trails"></span></label>
             <label data-i18n-title="layers.fireTitle"><input id="fire" type="checkbox" checked /> <span data-i18n="layers.fire"></span></label>
+            <label><input id="loose" type="checkbox" checked /> <span data-i18n="layers.loose"></span></label>
             <label><input id="impacts" type="checkbox" checked /> <span data-i18n="layers.impacts"></span></label>
             <label><input id="density" type="checkbox" checked /> <span data-i18n="layers.density"></span></label>
             <label data-i18n-title="layers.linkTitle"><input id="link" type="checkbox" checked /> <span data-i18n="layers.link"></span></label>
@@ -908,6 +922,22 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "kit.Scout": "Scout",
   "kit.Raider": "Raider",
   "kit.Recruit": "Recruit",
+  "unit.commander": "Commander",
+  "squads.title": "Squads",
+  "squad.size": { one: "{n} member", other: "{n} members" },
+  "squad.locked": "locked",
+  "squad.command": "command squad",
+  "squad.founder": "Created by",
+  "squad.none": "No squads at this moment.",
+  "layers.loose": "Grenades, smoke and drones",
+  "legend.grenade": "Grenade, ring marks the blast",
+  "legend.smoke": "Smoke grenade",
+  "legend.drone": "Drone and its path",
+  "legend.uav": "UAV, circle is its path",
+  "loose.title": "Drones and UAVs",
+  "loose.drone": "Drone",
+  "loose.uav": "UAV",
+  "blow.burning": "Burning {n} s",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).tr = {
@@ -1224,6 +1254,22 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "kit.Scout": "Gözcü",
   "kit.Raider": "Akıncı",
   "kit.Recruit": "Acemi er",
+  "unit.commander": "Komutan",
+  "squads.title": "Mangalar",
+  "squad.size": { one: "{n} kişi", other: "{n} kişi" },
+  "squad.locked": "kilitli",
+  "squad.command": "komuta mangası",
+  "squad.founder": "Kuran",
+  "squad.none": "Bu anda manga yok.",
+  "layers.loose": "Bomba, sis ve dronlar",
+  "legend.grenade": "El bombası, halka patlama",
+  "legend.smoke": "Sis bombası",
+  "legend.drone": "Dron ve geçtiği yol",
+  "legend.uav": "İHA, daire uçtuğu yol",
+  "loose.title": "Dron ve İHA",
+  "loose.drone": "Dron",
+  "loose.uav": "İHA",
+  "blow.burning": "Yanma {n} sn",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).de = {
@@ -1540,6 +1586,22 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "kit.Scout": "Späher",
   "kit.Raider": "Stoßtruppkämpfer",
   "kit.Recruit": "Rekrut",
+  "unit.commander": "Kommandant",
+  "squads.title": "Trupps",
+  "squad.size": { one: "{n} Mitglied", other: "{n} Mitglieder" },
+  "squad.locked": "gesperrt",
+  "squad.command": "Kommandotrupp",
+  "squad.founder": "Gegründet von",
+  "squad.none": "Zu diesem Zeitpunkt gibt es keine Trupps.",
+  "layers.loose": "Granaten, Rauch und Drohnen",
+  "legend.grenade": "Granate, Ring zeigt Explosion",
+  "legend.smoke": "Rauchgranate",
+  "legend.drone": "Drohne und ihr Weg",
+  "legend.uav": "UAV, Kreis ist die Flugbahn",
+  "loose.title": "Drohnen und UAVs",
+  "loose.drone": "Drohne",
+  "loose.uav": "UAV",
+  "blow.burning": "Brand {n} s",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).ru = {
@@ -1856,6 +1918,22 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "kit.Scout": "Разведчик",
   "kit.Raider": "Рейдер",
   "kit.Recruit": "Новобранец",
+  "unit.commander": "Командующий",
+  "squads.title": "Отряды",
+  "squad.size": { one: "{n} боец", few: "{n} бойца", many: "{n} бойцов", other: "{n} бойца" },
+  "squad.locked": "закрыт",
+  "squad.command": "командный отряд",
+  "squad.founder": "Создал",
+  "squad.none": "В этот момент отрядов нет.",
+  "layers.loose": "Гранаты, дым и дроны",
+  "legend.grenade": "Граната, кольцо — взрыв",
+  "legend.smoke": "Дымовая граната",
+  "legend.drone": "Дрон и его путь",
+  "legend.uav": "БПЛА, круг — его маршрут",
+  "loose.title": "Дроны и БПЛА",
+  "loose.drone": "Дрон",
+  "loose.uav": "БПЛА",
+  "blow.burning": "Горение {n} с",
 };
 </script>
     <script>// Texts live in lang/*.js. This file picks a language and fills the page.
@@ -2035,12 +2113,42 @@ function decodeReplay(buffer, progress = () => {}) {
       check(this.pos <= this.end);
     }
   }
-  function move(a, b) {
+  // Thrown items, drones and command aircraft. Extra detail: one that cannot be read is
+  // counted and left out, the match still opens.
+  const looseKind = (name) =>
+    /^BP_Proj_/.test(name) ? "thrown" : /^BP_FlyingDrone_/.test(name) ? "drone" : /^BP_CommandActor_UAV_/.test(name) ? "uav" : null;
+  let looseErrors = 0;
+  function loose(a, key, b, size) {
+    const item = (a.loose ??= { id: a.id, name: a.name, kind: looseKind(a.name), start: ms, points: [] }),
+      number = () => real(b);
+    if (key === "ReplicatedMovement")
+      try {
+        // Drones send hundredths of a centimetre, the other two whole centimetres.
+        move(item, b, item.kind === "drone" ? 1 : 100);
+      } catch {
+        looseErrors++;
+      }
+    if (item.kind === "drone" && key === "Dead" && size === 1 && b.read(1)) item.dead ??= ms;
+    if (item.kind === "thrown" && (key === "G" || key === "B") && size === 32) (item.tint ??= {})[key] = number();
+    if (item.kind === "uav") {
+      if (key === "Distance" && size === 32) item.radius = number();
+      if (key === "Current Rotation" && size === 64) {
+        const low = b.read(32),
+          view = new DataView(new ArrayBuffer(8));
+        view.setUint32(0, low, true);
+        view.setUint32(4, b.read(32), true);
+        const angle = view.getFloat64(0, true);
+        if (Number.isFinite(angle)) (item.turn ??= []).push(ms, angle);
+      }
+      if (key === "Scaled In" && size === 1 && b.read(1)) item.arrived ??= ms;
+    }
+  }
+  function move(a, b, scale = 1) {
     const flag = b.read(4),
       n = b.read(6);
     check(n > 0 && n <= 31 && b.read(1) === 1, "error.position");
     const sign = 2 ** (n - 1),
-      coord = () => ((b.read(n) ^ sign) - sign) / 100;
+      coord = () => (((b.read(n) ^ sign) - sign) / 100) * scale;
     const x = coord(),
       y = coord(),
       z = coord();
@@ -2054,7 +2162,8 @@ function decodeReplay(buffer, progress = () => {}) {
       b.skip(1 + 3 * w);
     }
     check(b.pos + 1 === b.end, "error.movement");
-    check(++samples <= 5000000, "error.tooLarge");
+    if (a.kind) check(a.points.length < 600000);
+    else check(++samples <= 5000000, "error.tooLarge");
     a.points.push(ms, x, y, z, yaw, pitch);
   }
   // Optional HitInfo fields have multiple serialized tails. Never reuse a previous bone.
@@ -2094,6 +2203,16 @@ function decodeReplay(buffer, progress = () => {}) {
   function history(a, k, v) {
     (a[k] ??= []).push(ms, v);
   }
+  // An Unreal string that fills the whole field, without control and direction marks.
+  function text(b, size) {
+    if (size < 32 || size > 4128) return;
+    const n = b.read(32) | 0,
+      len = n < 0 ? -n * 2 : n;
+    if (!len || len * 8 !== size - 32) return;
+    const raw = new Uint8Array(len);
+    for (let j = 0; j < len; j++) raw[j] = b.read(8);
+    return (n < 0 ? wide : ascii).decode(raw).replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, 64);
+  }
   function properties(a, b) {
     if (b.end - b.pos < 2 || b.read(2) !== 3) return;
     const len = b.pk(),
@@ -2122,6 +2241,11 @@ function decodeReplay(buffer, progress = () => {}) {
       b.end = end;
       const key = schema.get(h);
       if (key === "ReplicatedMovement" && (a.side || a.vehicle)) move(a, b);
+      else if (looseKind(a.name)) {
+        const from = b.pos;
+        loose(a, key, b, size);
+        b.pos = from;
+      }
       if (a.placement) structure(a.placement, key, b, size);
       if (key === "ClaimedBySquad") history(a, "claim", b.pk());
       if (key === "bIsEngineActive" && size === 1) history(a, "engine", b.read(1));
@@ -2146,6 +2270,13 @@ function decodeReplay(buffer, progress = () => {}) {
         tickets.push([ms, a.id, b.read(32)]);
       if (a.name === "SQSquadState" && key === "TeamId" && size <= 32)
         teamIds.set(a.id, b.read(size));
+      if (a.name === "SQSquadState") {
+        a.since ??= ms;
+        if (key === "SquadCreatorName") a.founder = text(b, size);
+        if (key === "bIsLocked" && size === 1) history(a, "locked", b.read(1));
+        if (key === "bIsCommandSquad" && size === 1) history(a, "command", b.read(1));
+      }
+      if (a.name === "SQCommanderState" && key === "CurrentCommander") history(a, "commander", b.pk());
       if (a.name === "SQSquadState" && key === "LeaderState")
         history(a, "leader", b.pk());
       if (a.name === "SQPlayerState") {
@@ -2173,18 +2304,7 @@ function decodeReplay(buffer, progress = () => {}) {
           const n = real(b);
           if (Number.isFinite(n)) history(a, "score", n);
         }
-        if (key === "PlayerNamePrivate" && size >= 32 && size <= 4128) {
-          const n = b.read(32) | 0,
-            len = n < 0 ? -n * 2 : n;
-          if (len && len * 8 === size - 32) {
-            const raw = new Uint8Array(len);
-            for (let j = 0; j < len; j++) raw[j] = b.read(8);
-            a.alias = (n < 0 ? wide : ascii)
-              .decode(raw)
-              .replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "")
-              .slice(0, 64);
-          }
-        }
+        if (key === "PlayerNamePrivate") a.alias = text(b, size) ?? a.alias;
       }
       if (a.name === "SQTeamState" && teamCounters[key] && size === 32) {
         if (!totals.has(a.id)) totals.set(a.id, {});
@@ -2866,6 +2986,7 @@ function decodeReplay(buffer, progress = () => {}) {
           side: side?.[1] || side?.[2] || "",
           vehicle: false,
           points: [],
+          start: ms,
           end: duration,
         };
         actors.set(id, a);
@@ -3219,6 +3340,41 @@ function decodeReplay(buffer, progress = () => {}) {
       const full = fullHealth.get(a.name + part.name);
       if (full && part.hp.every((v, i) => !(i % 2) || v <= full + 0.5)) part.full = full;
     }
+  // The founder is stored as a name. Only an exact, single match becomes a player.
+  const squads = {},
+    named = new Map();
+  for (const a of actors.values())
+    if (a.name === "SQPlayerState" && a.alias) named.set(a.alias, [...(named.get(a.alias) || []), a.id]);
+  for (const a of actors.values()) {
+    if (a.name !== "SQSquadState" || a.since == null) continue;
+    const found = (named.get(a.founder) || []).filter((id) => actors.get(id).start <= a.since + 1000 && actors.get(id).end >= a.since);
+    squads[a.id] = { start: a.since, end: a.end, founder: found.length === 1 ? found[0] : undefined, locked: a.locked, command: a.command };
+  }
+  const commanders = [...actors.values()].filter((a) => a.commander).map((a) => a.commander);
+  const air = [];
+  for (const a of actors.values()) {
+    const item = a.loose;
+    if (!item?.points.length) continue;
+    // Its owner is the soldier who threw it, flew it or called it.
+    const users = [...(a.user || []), ...(a.holder || [])].filter((v, i) => i % 2 && actors.get(v)?.side);
+    if (users.length) item.by = users[0];
+    item.end = a.end;
+    // Hand grenades go off four seconds after the throw. A wounded soldier's record of the
+    // same blast gives the exact moment.
+    item.smoke = /smoke|_M18_|_L83/i.test(item.name);
+    if (item.kind === "thrown" && !item.smoke && /Frag|Grenade|RGD5|RGO|L109/.test(item.name)) {
+      const p = item.points;
+      const seen = events.find(
+        ([t, , kind, , d]) =>
+          kind === "hit" && d.center && d.source === item.by && t > item.start + 2500 && t < item.start + 6000 &&
+          [...p.keys()].some((i) => i % 6 === 0 && Math.hypot(p[i + 1] - d.center[0], p[i + 2] - d.center[1], p[i + 3] - d.center[2]) < 200),
+      );
+      item.blast = seen ? seen[0] : item.start + (/VOG/.test(item.name) ? 3120 : 4050);
+      item.seen = !!seen;
+    }
+    item.points = new Float32Array(item.points);
+    air.push(item);
+  }
   const tracks = [];
   for (const a of actors.values())
     if (a.points.length) {
@@ -3361,6 +3517,10 @@ function decodeReplay(buffer, progress = () => {}) {
     totals: Object.fromEntries(totals),
     outcome: outcome.ms == null ? null : outcome,
     objects,
+    air,
+    looseErrors,
+    squads,
+    commanders,
     rides,
     seatErrors,
     leaders: Object.fromEntries(
@@ -3373,6 +3533,7 @@ function decodeReplay(buffer, progress = () => {}) {
           a.id,
           {
             alias: a.alias,
+            end: a.end,
             squad: a.squad,
             pawn: a.pawn,
             seat: a.seat,
@@ -3437,7 +3598,19 @@ function vehicleBlows(match, a) {
     if (by.size === 1) [blow.by] = by;
     blow.parts = [...blow.parts].map(([part, loss]) => ({ part, loss }));
   }
-  return blows;
+  // A burning vehicle loses the same 2.5 to 4 points of hull every second. Such a chain is
+  // one entry. More than that per second is a weapon.
+  const merged = [];
+  for (const blow of blows) {
+    const last = merged.at(-1);
+    if (last && blow.hull < 4.5 && !blow.parts.length && !last.parts.length && Math.abs(blow.hull - last.tick) < 0.15 && Math.abs(blow.ms - last.end - 1000) < 200) {
+      last.burning = true;
+      last.hull += blow.hull;
+      last.end = blow.end;
+      last.by = undefined;
+    } else merged.push(Object.assign(blow, { tick: blow.hull }));
+  }
+  return merged;
 }
 // Who brought a radio down, from its last full health to its end. A shovel takes 6 or 12
 // points every 1.44 s and its user stands within 1.5 m. Shells name their shooter themselves.
@@ -4282,8 +4455,10 @@ function paint() {
   overviewFrame();
   fireFrame();
   effects();
+  looseFrame();
   panel(active);
   roster();
+  squadCards();
   const occupied = new Set();
   for (const { x, y, yaw, i, a } of visible) {
     const sx = X(x),
@@ -4831,6 +5006,7 @@ function panel(active) {
     squad && squadLabel(squad),
     // The squad leader kit already says it.
     leader && !/_SL/.test(kit || "") && say("unit.leader"),
+    id && match.commanders.some((h) => at(h) === id) && say("unit.commander"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -4937,6 +5113,160 @@ function partsPanel(a) {
       return row;
     }),
   );
+}
+// Grenades, smoke, drones and command aircraft, each with the way it came.
+const SMOKE_REACH = 1000;
+function looseFrame() {
+  if (!$("loose").checked) return;
+  ctx.save();
+  for (const item of match.air) {
+    if (time < item.start || time >= item.end) continue;
+    const { points: p } = item,
+      color = tracks.get(item.by)?.color || "#f2dc98";
+    if (item.kind === "uav") {
+      uavFrame(item, color);
+      continue;
+    }
+    const stop = item.kind === "drone" ? (item.dead ?? item.end) + 2000 : item.smoke ? item.end : (item.blast ?? p.at(-6)) + 900;
+    if (time > stop) continue;
+    let lo = 0,
+      hi = p.length / 6;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (p[mid * 6] <= time) lo = mid + 1;
+      else hi = mid;
+    }
+    const i = Math.max(0, lo - 1) * 6,
+      next = i + 6 < p.length && p[i + 6] - p[i] <= 500,
+      k = next ? (time - p[i]) / (p[i + 6] - p[i]) : 0,
+      x = X(next ? p[i + 1] + (p[i + 7] - p[i + 1]) * k : p[i + 1]),
+      y = Y(next ? p[i + 2] + (p[i + 8] - p[i + 2]) * k : p[i + 2]);
+    // A drone shows its whole way, a grenade only while it matters.
+    if (item.kind === "drone" || !item.smoke || time < p.at(-6) + 4000) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.75;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(X(p[1]), Y(p[2]));
+      for (let j = 6; j <= i; j += 6) ctx.lineTo(X(p[j + 1]), Y(p[j + 2]));
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    if (x < -60 || y < -60 || x > width + 60 || y > height + 60) continue;
+    ctx.save();
+    ctx.translate(x, y);
+    if (item.kind === "drone") {
+      if (time > (item.dead ?? Infinity)) ctx.globalAlpha = 0.45;
+      const pic = picture("map_handhelddrone", color);
+      if (pic) stamp(pic, 24);
+      else {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const [u, v] of [[6, 6], [6, -6]]) {
+          ctx.moveTo(-u, -v);
+          ctx.lineTo(u, v);
+        }
+        ctx.stroke();
+      }
+      looseLabel(say("loose.drone"), color);
+    } else if (item.smoke) {
+      const age = (time - item.start) / 1000,
+        left = (item.end - time) / 1000,
+        reach = Math.max(4, SMOKE_REACH * zoom * Math.min(1, 0.25 + age / 10));
+      ctx.globalAlpha = 0.55 * Math.min(1, left / 15);
+      ctx.fillStyle = item.tint
+        ? "rgb(255 " + Math.round(255 * (item.tint.G ?? 1)) + " " + Math.round(255 * (item.tint.B ?? 1)) + ")"
+        : "#e8ecec";
+      ctx.beginPath();
+      ctx.arc(0, 0, reach, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      const age = item.blast == null ? 0 : (time - item.blast) / 900;
+      ctx.fillStyle = "#ffce62";
+      ctx.strokeStyle = "#0b141b";
+      if (age > 0) {
+        ctx.globalAlpha = 1 - age;
+        ctx.strokeStyle = "#ffce62";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5 + 18 * age, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      if (age <= 0) ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function looseLabel(text, color) {
+  if (!$("tags").checked) return;
+  ctx.font = "600 11px system-ui";
+  ctx.textAlign = "center";
+  const w = ctx.measureText(text).width + 10;
+  ctx.fillStyle = "#09141de8";
+  ctx.fillRect(-w / 2, 13, w, 16);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, 25);
+}
+// The aircraft hangs on an arm that turns around the chosen point: the recording
+// carries that point, the length of the arm and its angle.
+function uavPlace(item, t) {
+  const { points: p, turn = [], radius } = item;
+  let lo = 0,
+    hi = turn.length / 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (turn[mid * 2] <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  if (!lo || !radius) return;
+  const i = lo * 2 - 2,
+    gap = turn[i + 2] - turn[i],
+    more = gap > 0 && gap <= 1000 ? ((turn[i + 3] - turn[i + 1]) * (t - turn[i])) / gap : 0,
+    angle = ((turn[i + 1] + more) * Math.PI) / 180;
+  return { x: p[1] - radius * Math.cos(angle), y: p[2] - radius * Math.sin(angle), heading: angle - Math.PI / 2 };
+}
+function uavFrame(item, color) {
+  const at = uavPlace(item, time);
+  if (!at) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.globalAlpha = 0.8;
+  ctx.setLineDash([8, 7]);
+  ctx.beginPath();
+  ctx.arc(X(item.points[1]), Y(item.points[2]), item.radius * zoom, 0, Math.PI * 2);
+  ctx.stroke();
+  // Before it arrives only the circle it will fly is shown.
+  if (time >= (item.arrived ?? Infinity)) {
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.translate(X(at.x), Y(at.y));
+    looseLabel(say("loose.uav"), color);
+    ctx.rotate(at.heading + Math.PI / 2);
+    const pic = picture("map_uav", color);
+    if (pic) stamp(pic, 34);
+    else {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.lineTo(8, 7);
+      ctx.lineTo(-8, 7);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 function fireFrame() {
   if (!$("fire").checked) return;
@@ -5059,6 +5389,56 @@ function roster() {
   if (!fragment.childNodes.length) fragment.append(make("p", say("roster.none")));
   box.replaceChildren(fragment);
 }
+// Every squad that exists at this moment, by side: size, leader, founder and lock.
+let squadTick = -1;
+function squadCards() {
+  const box = $("squads");
+  if (!showRoster || box.hidden) return;
+  const tick = Math.floor(time / 500);
+  if (squadTick === tick) return;
+  squadTick = tick;
+  const members = new Map();
+  for (const [id, player] of Object.entries(match.players)) {
+    const squad = time < player.end && at(player.squad);
+    if (squad) members.set(squad, [...(members.get(squad) || []), +id]);
+  }
+  const person = (id, label) => {
+    const b = make("button", label + ": " + personName(id));
+    b.onclick = () => {
+      const body = personAt.get(id);
+      if (body) focusUnit(body);
+      else byPlayer(id);
+    };
+    return b;
+  };
+  const rows = Object.entries(match.squads)
+    .filter(([, s]) => s.start <= time && time < s.end)
+    .map(([id, s]) => ({ id: +id, ...s, side: sideIndex.get(match.teamIds[id]), number: match.squadNumbers[id] }))
+    .sort((a, b) => a.number - b.number);
+  const out = document.createDocumentFragment();
+  for (const side of match.sides) {
+    const list = rows.filter((s) => s.side === side);
+    if (!list.length) continue;
+    out.append(make("strong", side + " (" + list.length + ")"));
+    for (const s of list) {
+      const card = make("section", null, "squad"),
+        size = members.get(s.id)?.length || 0,
+        leader = at(match.leaders[s.id]);
+      card.style.setProperty("--dot", colors[match.sides.indexOf(side) % 4]);
+      card.append(
+        make("b", squadLabel(s.id)),
+        make("span", [say("squad.size", { n: size }), at(s.locked) && say("squad.locked"), at(s.command) && say("squad.command")].filter(Boolean).join(", ")),
+      );
+      const names = make("div");
+      if (leader) names.append(person(leader, say(at(s.command) ? "unit.commander" : "unit.leader")));
+      if (s.founder && s.founder !== leader) names.append(person(s.founder, say("squad.founder")));
+      card.append(names);
+      out.append(card);
+    }
+  }
+  if (!out.childNodes.length) out.append(make("p", say("squad.none")));
+  box.replaceChildren(out);
+}
 function rosterNote(a) {
   if (a.vehicle) return "#" + a.id;
   const player = match.players[a.owner],
@@ -5074,7 +5454,7 @@ function rosterNote(a) {
 }
 // The players tab shows either who is on the map now or the final scoreboard.
 function peopleView(name) {
-  for (const id of ["roster", "board"]) {
+  for (const id of ["roster", "squads", "board"]) {
     $(id).hidden = id !== name;
     $(id + "Mode").classList.toggle("chosen", id === name);
     $(id + "Mode").setAttribute("aria-pressed", String(id === name));
@@ -5082,6 +5462,11 @@ function peopleView(name) {
   $("search").hidden = name !== "roster";
 }
 $("rosterMode").onclick = () => peopleView("roster");
+$("squadsMode").onclick = () => {
+  peopleView("squads");
+  squadTick = -1;
+  squadCards();
+};
 $("boardMode").onclick = () => peopleView("board");
 function tab(name) {
   for (const [id, view, button] of [
@@ -5101,7 +5486,9 @@ function tab(name) {
   ticketChart();
   rosterTick = -1;
   zoneStamp = null;
+  squadTick = -1;
   roster();
+  squadCards();
 }
 $("overviewTab").onclick = () => {
   tab("overview");
@@ -5114,13 +5501,14 @@ $("search").oninput = () => {
   roster();
 };
 $("names").onchange = () => {
+  squadTick = -1;
   rosterTick = -1;
   zoneStamp = null;
   list();
   playerTable();
   paint();
 };
-for (const key of ["art", "fire", "impacts", "tags"]) $(key).onchange = paint;
+for (const key of ["art", "fire", "impacts", "tags", "loose"]) $(key).onchange = paint;
 $("wide").onclick = () => {
   document.body.classList.toggle("wide");
   resize();
@@ -5405,6 +5793,7 @@ function unitControls(a) {
       history(say("blow.history", { n: blows.length }), blows.map((blow) => [
         blow.ms,
         [
+          blow.burning && say("blow.burning", { n: Math.round((blow.end - blow.ms) / 1000) + 1 }),
           blow.hull >= 0.5 && say("blow.hull") + " −" + Math.round(blow.hull),
           ...blow.parts.map(({ part, loss }) => partText(part) + " −" + Math.round(loss)),
           blow.by && say("take.shot", { names: personName(blow.by) }),
@@ -5592,6 +5981,33 @@ function setupZones() {
       focusUnit(a);
     };
     box.append(fly);
+  }
+  const machines = match.air.filter((item) => item.kind !== "thrown").sort((a, b) => a.start - b.start);
+  if (machines.length) {
+    box.append(make("h4", say("loose.title")));
+    const go = document.createElement("select");
+    go.id = "machines";
+    go.setAttribute("aria-label", say("loose.title"));
+    go.add(new Option(say("flights.go", { n: machines.length }), ""));
+    machines.forEach((item, i) => {
+      const owner = tracks.get(item.by);
+      go.add(new Option(clock(item.start) + " · " + [say("loose." + item.kind), owner && title(owner)].filter(Boolean).join(", "), i));
+    });
+    go.onchange = () => {
+      if (!go.value) return;
+      const item = machines[+go.value],
+        p = item.points;
+      go.value = "";
+      playing = false;
+      selected = focusEvent = null;
+      $("loose").checked = true;
+      time = item.arrived ?? item.start;
+      panX = p[1];
+      panY = p[2];
+      zoom = item.kind === "uav" ? Math.min(width, height) / (item.radius * 2.6) : match.fit * 4;
+      paint();
+    };
+    box.append(go);
   }
   const advanced = document.createElement("details");
   advanced.id = "advanced";
