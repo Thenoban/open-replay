@@ -371,6 +371,13 @@ for (const path of process.argv.slice(2)) {
         losses++;
         if (touched.get(part.id)?.some((t) => Math.abs(t - part.hp[i]) <= 300)) seen++;
       }
+    // A first value that arrives late counts as a blow: the part is gone,
+    // was repaired above that value later, or a hit names it.
+    for (const a of r.tracks.filter((x) => x.vehicle))
+      for (const blow of summarize.vehicleBlows(r, a))
+        for (const { part, left } of blow.parts)
+          if (left != null)
+            assert(part.hp[1] <= 0 || part.hp.some((v, i) => i % 2 && v > part.hp[1] + 0.5) || touched.get(part.id)?.some((t) => Math.abs(t - part.hp[0]) <= 300), a.name + " " + part.name);
     const expectedParts = {
       2372649: [252, 313, 293, 311],
       694746: [136, 76, 71, 91],

@@ -471,6 +471,13 @@ const { chromium } = require("playwright-core"),
       assert(await page.evaluate(() => window.pressedOn.isConnected), "Rebuilt under the pointer");
       await page.mouse.up();
       await page.waitForFunction(() => !window.pressedOn.isConnected);
+      // A release that never arrives must not stop the list for good.
+      await page.evaluate(() => {
+        document.querySelector("#squads").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, buttons: 1 }));
+        window.pressedOn = document.querySelector("#squads .squad button");
+      });
+      await page.mouse.move(300, 300);
+      await page.waitForFunction(() => !window.pressedOn.isConnected, null, { timeout: 5000 });
       await page.evaluate(() => { playing = false; $("speed").value = "1"; peopleView("squads"); tab("units"); });
       // Odd layer names and an aircraft without a radius must not stop the page.
       await page.evaluate(() => {

@@ -4773,6 +4773,7 @@ let mouseFocus = false;
 let pressed = false;
 addEventListener("pointerdown", (e) => (pressed = !!e.target.closest?.("#roster, #squads")), true);
 addEventListener("click", () => (pressed = false), true);
+addEventListener("pointermove", (e) => e.buttons || (pressed = false), true);
 for (const kind of ["pointerup", "pointercancel"])
   addEventListener(kind, () => setTimeout(() => (pressed = false)), true);
 // Only the window itself: a control that loses the focus also reports a blur on its way.
