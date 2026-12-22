@@ -22,7 +22,7 @@ Die Datei wird in deinem Browser gelesen und nicht hochgeladen. Es gibt kein Kon
 
 ## Grenzen
 
-- Nur Aufnahmen von Squad 10.7.1 lassen sich öffnen.
+- Getestet mit Squad 10.6.0 und 10.7.1. Aufnahmen anderer Versionen öffnen sich mit einem Hinweis, einzelne Angaben können fehlen oder falsch sein.
 - Getestet mit drei Aufnahmen: eine auf Tallil Outskirts, zwei auf einem Gorodok-Layer mit Mods. Andere Karten und Mods sind nicht getestet.
 - Getestet in Chrome unter Windows. Dateien dürfen bis zu 512 MiB groß sein.
 - Kartenbilder sind nicht enthalten, weil sie zum Spiel gehören. Für Tallil und Gorodok kannst du ein eigenes Kartenbild laden.

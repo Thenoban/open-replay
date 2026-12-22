@@ -2040,6 +2040,8 @@ function setupOverview() {
   momentRow = -1;
   const score = $("score"),
     { final, wounds, downs, lost, totals } = overview;
+  $("versionNote").hidden = match.tested;
+  $("versionNote").textContent = say("note.version", { version: match.version });
   $("scoreTitle").textContent =
     final.ms == null ? say("chart.record") : say("chart.end", { time: clock(final.ms) });
   score.replaceChildren();

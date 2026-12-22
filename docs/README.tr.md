@@ -22,7 +22,7 @@ Dosya tarayıcında okunur, hiçbir yere yüklenmez. Hesap ve izleme yoktur. Say
 
 ## Sınırlar
 
-- Yalnız Squad 10.7.1 kayıtları açılır.
+- Squad 10.6.0 ve 10.7.1 ile sınandı. Başka sürümlerin kayıtları uyarıyla açılır, bazı bilgiler eksik ya da yanlış olabilir.
 - Üç kayıtla sınandı: biri Tallil Outskirts, ikisi modlu bir Gorodok katmanı. Başka harita ve modlar denenmedi.
 - Windows'ta Chrome ile sınandı. Dosya en çok 512 MiB olabilir.
 - Harita görüntüsü içermez, çünkü görüntüler oyuna aittir. Tallil ve Gorodok için kendi harita görüntünü yükleyebilirsin.

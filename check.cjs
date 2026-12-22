@@ -83,11 +83,25 @@ const expected = {
   2372649: [0, 730479, 190839, 45, 274, 24],
   694746: [2, 311059, 35782, 23, 230, 12],
   759873: [2, 349463, 28072, 27, 261, 13],
+  1780376: [0, 640891, 120159, 46, 355, 26],
 };
 for (const path of process.argv.slice(2)) {
   const data = fs.readFileSync(path),
     buf = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
   const r = decode(buf);
+  assert(/^10\.\d+\.\d+/.test(r.version));
+  assert.equal(r.tested, /^10\.(6\.0|7\.1)/.test(r.version));
+  // A version nobody has tried yet opens with a warning. When it cannot be read, the
+  // message names the version as the likely reason instead of a damaged file.
+  if (r.packets === 694746) {
+    const later = new Uint8Array(buf.slice(0)),
+      at = Buffer.from(later.buffer, 0, 4096).indexOf("//Squad/v10.7.1");
+    later.set(Buffer.from("//Squad/v10.9.9"), at);
+    const other = decode(later.buffer);
+    assert.deepEqual([other.version, other.tested, other.samples], ["10.9.9", false, r.samples]);
+    assert.throws(() => decode(later.buffer.slice(0, later.length >> 1)), /^Error: error\.version$/);
+    assert.throws(() => decode(buf.slice(0, buf.byteLength >> 1)), /^Error: error\.damaged$/);
+  }
   const expectedFire = {
     2372649: [21397,10523,1072,206,110],
     694746: [6935,4067,55,170,125],
@@ -262,6 +276,14 @@ for (const path of process.argv.slice(2)) {
   }
   const expectedV12 = { 2372649: 47, 694746: 30, 759873: 39 };
   if (expectedV12[r.packets]) assert.equal(count("dead", (d) => d?.wounder), expectedV12[r.packets]);
+  // Narva, Squad 10.6.0. Deaths and killers come from the events, the rest must equal the team totals.
+  if (r.packets === 1780376) {
+    assert.deepEqual([downs.length, count("down", (d) => d?.source), count("dead"), count("dead", (d) => d?.source),
+      count("up"), r.rides.length, sum.bases.length, r.objectives.length], [482, 480, 349, 337, 134, 405, 10, 7]);
+    for (const key of ["kills", "deaths", "wounds", "revives"]) assert.equal(everyone(key), byTeam(key));
+    assert.deepEqual([everyone("kills"), everyone("wounds"), everyone("revives")], [331, 479, 134]);
+    assert.equal(r.outcome.tickets, 103);
+  }
   if (expectedV10[r.packets]) {
     assert.deepEqual([r.scoreErrors.rows, everyone("kills"), everyone("deaths"), everyone("wounds"),
       everyone("revives"), count("dead"), count("dead", (d) => d?.tallied), count("up"), count("up", Boolean),
@@ -290,18 +312,20 @@ for (const path of process.argv.slice(2)) {
     claimed++;
     if (claim === squad) sameSquad++;
   }
-  // Losing a radio costs 20 tickets, removing one costs none.
+  // Losing a radio costs 20 tickets, removing one costs none. Tickets stop with the match.
   for (const { radio, ended, lost } of sum.bases) {
     const series = sum.tickets[radio.side] || [];
     const cost = series.some((v, i) => i > 1 && i % 2 === 0 && Math.abs(v - radio.end) < 2500 &&
       series[i - 1] - series[i + 1] === 20);
-    if (ended && expected[r.packets]) assert.equal(cost, lost);
+    if (ended && expected[r.packets] && radio.end < r.outcome.ms) assert.equal(cost, lost);
   }
   for (const o of r.objects) {
     if (!expected[r.packets]) break;
-    if (o.fob) assert(o.by && o.side && radios.has(o.fob));
+    if (o.fob) assert(o.side && o.side === radios.get(o.fob)?.side);
     if (o.marker === "RP") assert(r.squadNumbers[o.squad] && r.teamIds[o.squad]);
   }
+  if (expected[r.packets])
+    assert.equal(r.objects.filter((o) => o.fob && !o.by).length, r.packets === 1780376 ? 1 : 0);
   const expectedV11 = {
     2372649: [10, 3, 3, 43, { open: 102 }, 534, 445],
     694746: [3, 1, 0, 5, { open: 30 }, 164, 148],

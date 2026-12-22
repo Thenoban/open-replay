@@ -272,6 +272,7 @@ aside h4:first-child { margin-top: 10px; }
 #players tbody button:hover { text-decoration: underline; }
 #players td { text-align: right; font: 15px var(--din); font-variant-numeric: tabular-nums; }
 #morePlayers { width: 100%; margin-top: 10px; }
+#versionNote { border-left: 3px solid var(--down); color: var(--soft); font-size: 13px; margin: 0 0 14px; padding: 2px 0 2px 10px; }
 #woundNote { color: var(--soft); font-size: 13px; margin: 14px 0 0; }
 
 /* Objectives, FOBs, raw data */
@@ -487,6 +488,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
           <button id="zoneTab" data-i18n="tab.zones"></button>
         </div>
         <div id="overview" hidden>
+          <p id="versionNote" hidden></p>
           <h4 id="scoreTitle"></h4>
           <div id="score"></div>
           <canvas id="ticketChart" role="img" data-i18n-label="chart.label" data-i18n-title="chart.title"></canvas>
@@ -611,10 +613,10 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.step2Text": "Choose it or drop it on the page. Reading takes a few seconds.",
   "home.step3": "Watch the match",
   "home.step3Text": "Click a moment in the overview, or select a soldier on the map to follow them.",
-  "home.support": "Squad 10.7.1, vanilla and modded recordings",
+  "home.support": "Tested with Squad 10.6 and 10.7, vanilla and modded recordings",
   "home.source": "Source code",
   "guide.title": "How to use it",
-  "guide.file": "Open a .replay file recorded with Squad 10.7.1. On Windows the recordings are in this folder:",
+  "guide.file": "Open a Squad .replay file. On Windows the recordings are in this folder:",
   "guide.move": "Drag the map and zoom with the wheel. Click a soldier or vehicle and the camera follows it.",
   "guide.overview": "The overview shows tickets and the key moments of the match. Selecting a fight plays it from the start. Wounded does not mean dead.",
   "guide.advanced": "A dashed line shows a possible shot. The records under Advanced are shots and contacts that carry the same projectile ID. A contact alone does not prove damage.",
@@ -631,7 +633,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "error.damaged": "The recording is incomplete or its packet layout is not supported.",
   "error.truncated": "The file is incomplete or has an unsupported layout.",
   "error.container": "This file is not a Squad replay (expected a v7 container).",
-  "error.version": "Only Squad 10.7.1 recordings can be opened for now.",
+  "error.version": "This recording could not be read. Its game version may use a changed format, or the file may be incomplete.",
   "error.mapInfo": "The map information in the recording could not be read.",
   "error.levelLayout": "The level layout in the recording was not recognised.",
   "error.position": "The position format in the recording is not supported.",
@@ -815,6 +817,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "compare.revives": "Revives",
   "compare.wounds": "Wounds taken",
   "compare.teamkills": "Teamkills",
+  "note.version": "This recording was made with Squad {version}. The player has not been tested with that version, so some details may be missing or wrong.",
   "note.table": "The table is the game's own scoreboard with the final values of the match.",
   "note.unknown": { one: "The source of {n} wound was not found.", other: "The source of {n} wounds was not found." },
   "note.friendly": { one: "{n} wound came from the same side.", other: "{n} wounds came from the same side." },
@@ -914,10 +917,10 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.step2Text": "Dosyayı seç ya da sayfaya bırak. Okuması birkaç saniye sürer.",
   "home.step3": "Maçı izle",
   "home.step3Text": "Özetten bir ana tıkla ya da haritada bir askeri seçip takip et.",
-  "home.support": "Squad 10.7.1, vanilla ve modlu kayıtlar",
+  "home.support": "Squad 10.6 ve 10.7 ile sınandı, vanilla ve modlu kayıtlar",
   "home.source": "Kaynak kodu",
   "guide.title": "Nasıl kullanılır",
-  "guide.file": "Squad 10.7.1 ile kaydedilmiş bir .replay dosyası aç. Kayıtlar Windows’ta bu klasördedir:",
+  "guide.file": "Bir Squad .replay dosyası aç. Kayıtlar Windows’ta bu klasördedir:",
   "guide.move": "Haritayı sürükle, tekerlekle yakınlaştır. Bir askere ya da araca tıklayınca kamera onu takip eder.",
   "guide.overview": "Özet, biletleri ve maçın önemli anlarını gösterir. Bir çatışmayı seçince baştan oynar. Yaralanma ölüm anlamına gelmez.",
   "guide.advanced": "Kesikli çizgi olası atışı gösterir. Gelişmiş bölümündeki kayıtlar aynı mermi kimliğini taşıyan atış ve temaslardır. Temas tek başına hasarı kanıtlamaz.",
@@ -934,7 +937,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "error.damaged": "Kayıt eksik ya da paket düzeni desteklenmiyor.",
   "error.truncated": "Dosya eksik ya da desteklenmeyen bir düzen içeriyor.",
   "error.container": "Bu dosya bir Squad replay kaydı değil (v7 kapsayıcı bekleniyor).",
-  "error.version": "Şimdilik yalnız Squad 10.7.1 kayıtları açılıyor.",
+  "error.version": "Bu kayıt okunamadı. Oyunun bu sürümünde kayıt biçimi değişmiş ya da dosya eksik olabilir.",
   "error.mapInfo": "Kayıttaki harita bilgisi okunamadı.",
   "error.levelLayout": "Kayıttaki seviye düzeni tanınmadı.",
   "error.position": "Kayıttaki konum biçimi desteklenmiyor.",
@@ -1118,6 +1121,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "compare.revives": "Canlandırma",
   "compare.wounds": "Yaralanan asker",
   "compare.teamkills": "Takım arkadaşı öldürme",
+  "note.version": "Bu kayıt Squad {version} ile alınmış. Oynatıcı bu sürümle sınanmadı, bazı bilgiler eksik ya da yanlış olabilir.",
   "note.table": "Tablo oyunun kendi skor kaydıdır ve maçın son değerlerini gösterir.",
   "note.unknown": "{n} yaralanmanın kaynağı bulunamadı.",
   "note.friendly": "{n} yaralanma aynı taraftan geldi.",
@@ -1217,10 +1221,10 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.step2Text": "Wähle sie aus oder lege sie auf der Seite ab. Das Einlesen dauert einige Sekunden.",
   "home.step3": "Match ansehen",
   "home.step3Text": "Klicke in der Übersicht auf einen Moment oder wähle auf der Karte einen Soldaten, um ihm zu folgen.",
-  "home.support": "Squad 10.7.1, Vanilla- und Mod-Aufnahmen",
+  "home.support": "Getestet mit Squad 10.6 und 10.7, Vanilla- und Mod-Aufnahmen",
   "home.source": "Quellcode",
   "guide.title": "So funktioniert es",
-  "guide.file": "Öffne eine mit Squad 10.7.1 aufgenommene .replay-Datei. Unter Windows liegen die Aufnahmen in diesem Ordner:",
+  "guide.file": "Öffne eine .replay-Datei aus Squad. Unter Windows liegen die Aufnahmen in diesem Ordner:",
   "guide.move": "Ziehe die Karte und zoome mit dem Mausrad. Klicke auf einen Soldaten oder ein Fahrzeug, und die Kamera folgt ihm.",
   "guide.overview": "Die Übersicht zeigt Tickets und die wichtigsten Momente. Ein ausgewähltes Gefecht wird von Anfang an abgespielt. Verwundet heißt nicht tot.",
   "guide.advanced": "Eine gestrichelte Linie zeigt einen möglichen Schuss. Unter „Erweitert“ stehen Schüsse und Treffer mit derselben Projektil-ID. Ein Treffer allein beweist keinen Schaden.",
@@ -1237,7 +1241,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "error.damaged": "Die Aufnahme ist unvollständig oder ihr Paketaufbau wird nicht unterstützt.",
   "error.truncated": "Die Datei ist unvollständig oder hat einen nicht unterstützten Aufbau.",
   "error.container": "Diese Datei ist kein Squad-Replay (v7-Container erwartet).",
-  "error.version": "Derzeit lassen sich nur Aufnahmen aus Squad 10.7.1 öffnen.",
+  "error.version": "Diese Aufnahme ließ sich nicht lesen. Vielleicht hat sich das Format mit dieser Spielversion geändert, oder die Datei ist unvollständig.",
   "error.mapInfo": "Die Kartenangaben in der Aufnahme konnten nicht gelesen werden.",
   "error.levelLayout": "Der Levelaufbau in der Aufnahme wurde nicht erkannt.",
   "error.position": "Das Positionsformat in der Aufnahme wird nicht unterstützt.",
@@ -1421,6 +1425,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "compare.revives": "Revives",
   "compare.wounds": "Eigene Verwundete",
   "compare.teamkills": "Teamkills",
+  "note.version": "Diese Aufnahme stammt aus Squad {version}. Der Player wurde mit dieser Version nicht getestet, einzelne Angaben können fehlen oder falsch sein.",
   "note.table": "Die Tabelle ist die Punktetabelle des Spiels mit den Endwerten des Matches.",
   "note.unknown": { one: "Für {n} Verwundung wurde keine Quelle gefunden.", other: "Für {n} Verwundungen wurde keine Quelle gefunden." },
   "note.friendly": { one: "{n} Verwundung kam von der eigenen Seite.", other: "{n} Verwundungen kamen von der eigenen Seite." },
@@ -1520,10 +1525,10 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.step2Text": "Выберите его или перетащите на страницу. Чтение займёт несколько секунд.",
   "home.step3": "Смотрите матч",
   "home.step3Text": "Нажмите на момент в обзоре или выберите бойца на карте, чтобы следить за ним.",
-  "home.support": "Squad 10.7.1, обычные записи и записи с модами",
+  "home.support": "Проверено с Squad 10.6 и 10.7, обычные записи и записи с модами",
   "home.source": "Исходный код",
   "guide.title": "Как пользоваться",
-  "guide.file": "Откройте файл .replay, записанный в Squad 10.7.1. В Windows записи лежат в этой папке:",
+  "guide.file": "Откройте файл .replay из Squad. В Windows записи лежат в этой папке:",
   "guide.move": "Перетаскивайте карту и меняйте масштаб колёсиком. Нажмите на бойца или технику, и камера будет следовать за ними.",
   "guide.overview": "Обзор показывает тикеты и главные моменты матча. Выбранный бой воспроизводится с начала. Ранение не означает смерть.",
   "guide.advanced": "Пунктир показывает возможный выстрел. В разделе «Дополнительно» собраны выстрелы и попадания с одинаковым ID снаряда. Само попадание ещё не доказывает урон.",
@@ -1540,7 +1545,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "error.damaged": "Запись неполная или её структура пакетов не поддерживается.",
   "error.truncated": "Файл неполный или имеет неподдерживаемую структуру.",
   "error.container": "Это не реплей Squad (ожидается контейнер v7).",
-  "error.version": "Пока открываются только записи Squad 10.7.1.",
+  "error.version": "Не удалось прочитать запись. Возможно, в этой версии игры изменился формат или файл неполный.",
   "error.mapInfo": "Не удалось прочитать сведения о карте.",
   "error.levelLayout": "Структура уровня в записи не распознана.",
   "error.position": "Формат координат в записи не поддерживается.",
@@ -1724,6 +1729,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "compare.revives": "Реанимации",
   "compare.wounds": "Получено ранений",
   "compare.teamkills": "Тимкиллы",
+  "note.version": "Запись сделана в Squad {version}. С этой версией плеер не проверялся, часть данных может отсутствовать или быть неверной.",
   "note.table": "Это таблица самой игры с итоговыми значениями матча.",
   "note.unknown": { one: "Источник {n} ранения не найден.", few: "Источник {n} ранений не найден.", many: "Источник {n} ранений не найден.", other: "Источник {n} ранения не найден." },
   "note.friendly": { one: "{n} ранение нанесли свои.", few: "{n} ранения нанесли свои.", many: "{n} ранений нанесли свои.", other: "{n} ранения нанесли свои." },
@@ -1853,8 +1859,10 @@ function decodeReplay(buffer, progress = () => {}) {
     view = new DataView(buffer),
     ascii = new TextDecoder(),
     wide = new TextDecoder("utf-16le");
+  // A recording from a version nobody has checked may fail because its format changed.
+  let untested = false;
   function check(ok, msg = "error.damaged") {
-    if (!ok) throw Error(msg);
+    if (!ok) throw Error(untested && !/Large|Limit/.test(msg) ? "error.version" : msg);
   }
   const u = (i) => view.getUint32(i, true);
   check(
@@ -1876,12 +1884,11 @@ function decodeReplay(buffer, progress = () => {}) {
   const headerEnd = start + 8 + u(start + 4);
   check(headerEnd <= 65536 && headerEnd <= bytes.length);
   const hdr = new TextDecoder("latin1").decode(bytes.subarray(0, headerEnd));
-  const version = hdr.match(/\/\/Squad\/[^\0]+/)?.[0],
+  const release = hdr.match(/\/\/Squad\/v(\d+\.\d+\.\d+)(?:_(Hotfix\d+))?/),
     layer = hdr.match(/\/[\w./-]+\/Maps\/[\w./-]+/);
-  check(
-    version === "//Squad/v10.7.1",
-    "error.version",
-  );
+  check(release, "error.version");
+  const version = release.slice(1).filter(Boolean).join(" ");
+  untested = !["10.6.0", "10.7.1"].includes(release[1]);
   check(
     layer && layer.index + layer[0].length + 9 <= headerEnd,
     "error.mapInfo",
@@ -2822,7 +2829,7 @@ function decodeReplay(buffer, progress = () => {}) {
       } catch {
         if (a.static) objectiveErrors.invalid++;
         else if (/^(BP_MI8_|BP_Z8G_)/.test(a.name))
-          throw Error("error.helicopter");
+          check(false, "error.helicopter");
         else seatErrors.invalid++;
       }
     }
@@ -3223,6 +3230,7 @@ function decodeReplay(buffer, progress = () => {}) {
     duration,
     layout,
     version,
+    tested: !untested,
     layer: layer[0].split("/").pop(),
     packets,
     samples,
@@ -5636,6 +5644,8 @@ function setupOverview() {
   momentRow = -1;
   const score = $("score"),
     { final, wounds, downs, lost, totals } = overview;
+  $("versionNote").hidden = match.tested;
+  $("versionNote").textContent = say("note.version", { version: match.version });
   $("scoreTitle").textContent =
     final.ms == null ? say("chart.record") : say("chart.end", { time: clock(final.ms) });
   score.replaceChildren();

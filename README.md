@@ -39,7 +39,7 @@ Player names are hidden until you turn them on under Layers. Think of other peop
 
 ## Limits
 
-- Squad 10.7.1 only. A game update can change the format, and other versions are refused.
+- Tested with Squad 10.6.0 and 10.7.1. Recordings from other versions open with a warning, and some details may be missing or wrong.
 - Tested with three recordings: one on vanilla Tallil Outskirts and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
 - Tested in Chrome on Windows. Files can be up to 512 MiB.
 - No map images are included, because they belong to the game.

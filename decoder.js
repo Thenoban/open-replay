@@ -4,8 +4,10 @@ function decodeReplay(buffer, progress = () => {}) {
     view = new DataView(buffer),
     ascii = new TextDecoder(),
     wide = new TextDecoder("utf-16le");
+  // A recording from a version nobody has checked may fail because its format changed.
+  let untested = false;
   function check(ok, msg = "error.damaged") {
-    if (!ok) throw Error(msg);
+    if (!ok) throw Error(untested && !/Large|Limit/.test(msg) ? "error.version" : msg);
   }
   const u = (i) => view.getUint32(i, true);
   check(
@@ -27,12 +29,11 @@ function decodeReplay(buffer, progress = () => {}) {
   const headerEnd = start + 8 + u(start + 4);
   check(headerEnd <= 65536 && headerEnd <= bytes.length);
   const hdr = new TextDecoder("latin1").decode(bytes.subarray(0, headerEnd));
-  const version = hdr.match(/\/\/Squad\/[^\0]+/)?.[0],
+  const release = hdr.match(/\/\/Squad\/v(\d+\.\d+\.\d+)(?:_(Hotfix\d+))?/),
     layer = hdr.match(/\/[\w./-]+\/Maps\/[\w./-]+/);
-  check(
-    version === "//Squad/v10.7.1",
-    "error.version",
-  );
+  check(release, "error.version");
+  const version = release.slice(1).filter(Boolean).join(" ");
+  untested = !["10.6.0", "10.7.1"].includes(release[1]);
   check(
     layer && layer.index + layer[0].length + 9 <= headerEnd,
     "error.mapInfo",
@@ -973,7 +974,7 @@ function decodeReplay(buffer, progress = () => {}) {
       } catch {
         if (a.static) objectiveErrors.invalid++;
         else if (/^(BP_MI8_|BP_Z8G_)/.test(a.name))
-          throw Error("error.helicopter");
+          check(false, "error.helicopter");
         else seatErrors.invalid++;
       }
     }
@@ -1251,6 +1252,9 @@ function decodeReplay(buffer, progress = () => {}) {
     delete o.controller;
     delete o.placer;
   }
+  // A structure always belongs to the side of its radio, also when its builder is unknown.
+  const radioSides = new Map(objects.map((o) => [o.id, o.side]));
+  for (const o of objects) if (!o.side && radioSides.get(o.fob)) o.side = radioSides.get(o.fob);
   const tracks = [];
   for (const a of actors.values())
     if (a.points.length) {
@@ -1374,6 +1378,7 @@ function decodeReplay(buffer, progress = () => {}) {
     duration,
     layout,
     version,
+    tested: !untested,
     layer: layer[0].split("/").pop(),
     packets,
     samples,
