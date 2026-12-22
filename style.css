@@ -111,6 +111,42 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; margin: 18px
 dt { color: var(--soft); }
 dd { margin: 0; text-align: right; font-family: var(--din); }
 
+/* Match card */
+#card { width: min(1080px, 96vw); max-height: 94dvh; padding: 0; border-top: 4px solid var(--dot); overflow: auto; scrollbar-width: thin; }
+#cardHead { display: flex; align-items: flex-start; gap: 12px; padding: 18px 14px 0 24px; }
+#cardHead div { flex: 1; min-width: 0; }
+#cardHead h2 { font-size: 28px; line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
+#cardHead p { margin: 2px 0 0; color: var(--soft); }
+#closeCard { font-size: 22px; line-height: 1; padding: 6px 10px; }
+#cardTotals { display: flex; flex-wrap: wrap; gap: 6px 40px; padding: 16px 24px 4px; font-family: var(--din); }
+#cardTotals b { display: block; font-size: 36px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#cardTotals span { color: var(--soft); }
+#cardStrip { display: block; width: calc(100% - 48px); height: 104px; margin: 0 24px; cursor: pointer; }
+#cardKey { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 6px 24px 0; color: var(--soft); font-size: 13px; }
+#cardKey span::before { content: ""; display: inline-block; width: 3px; height: 12px; margin-right: 7px; vertical-align: -1px; background: var(--ink); }
+#cardKey :is(.life, .seat)::before { width: 16px; height: 9px; vertical-align: 0; --ink: var(--dot); }
+#cardKey .life::before { opacity: 0.45; }
+#cardKey .take { --ink: var(--down); }
+#cardKey .fall { --ink: var(--dead); }
+#cardKey .help { --ink: var(--up); }
+#cardBody { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; padding: 20px 24px; }
+#cardMap { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; cursor: pointer; }
+#cardLists { columns: 2 230px; column-gap: 28px; }
+#cardLists section { break-inside: avoid; margin-bottom: 20px; }
+#cardLists .wide { column-span: all; }
+#cardLists h3 { font: 600 16px/1.3 var(--din); margin: 0 0 4px; }
+#cardLists p { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
+#cardLists :is(section > div, button) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; width: 100%; padding: 4px 0; text-align: left; background: none; border-radius: 0; }
+#cardLists button:hover span { text-decoration: underline; }
+#cardLists button:focus-visible { outline-offset: -2px; }
+#cardLists span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cardLists b { font: 15px var(--din); font-variant-numeric: tabular-nums; }
+#cardLists small { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
+#cardLists .share { background: linear-gradient(var(--down) 0 0) 0 100% / var(--part) 2px no-repeat; margin-bottom: 4px; }
+#cardFoot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 24px; background: var(--panel); border-top: 1px solid var(--line); }
+#cardNote { flex: 1 1 160px; color: var(--soft); }
+#cardFoot label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
 /* Viewer */
 #viewer { height: calc(100dvh - 56px); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(350px, 27vw, 420px); }
 .wide #viewer { grid-template-columns: minmax(0, 1fr); }
@@ -326,6 +362,13 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   body:not(.wide):has(#info:not([hidden])) #viewer { grid-template-rows: minmax(150px, 1fr) minmax(250px, 56%) auto; }
   #info { max-height: 38%; padding: 10px 14px; }
   footer { padding: 6px 10px 8px; }
+  #cardBody { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
+  #cardHead { padding: 14px 8px 0 16px; }
+  #cardTotals { gap: 6px 24px; padding: 12px 16px 4px; }
+  #cardTotals b { font-size: 28px; }
+  #cardStrip { width: calc(100% - 32px); margin: 0 16px; }
+  #cardKey { padding: 6px 16px 0; }
+  #cardFoot { padding: 10px 16px; }
   /* The marked stretches of the timeline stay. */
   #server { display: none; }
   #keyMoments { height: 22px; }

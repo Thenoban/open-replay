@@ -13,6 +13,7 @@ Watch your Squad match again on a 2D map, in the browser. Open Replay reads the 
 1. Find your recording. On Windows the game writes recordings to `%LOCALAPPDATA%\SquadGame\Saved\Demos`.
 2. Open the page and choose the file, or drop it on the page. Reading takes a few seconds.
 3. Click a key moment, or select a soldier on the map to follow them.
+4. Open a player's or a squad's **match card** from the scoreboard, the squad list or the selected soldier, and save it as a picture.
 
 Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it. It is the whole player in one file. Put the `assets` folder next to it to see the game's maps and icons.
 
@@ -28,6 +29,8 @@ Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it.
 - **Overview:** tickets over time, final score, the largest fights, objective changes and lost FOBs.
 - **Events:** damage, wounds, deaths, revives and destroyed vehicles, with the source where the recording contains it.
 - **Players:** who is on the map now, the squads with their leader, founder and lock, the commander, and the game's own scoreboard.
+- **Match card:** the whole match of one player or one squad on one page: downs by weapon, who they met, time in vehicles, what they built, and a line from the first to the last minute. Click a mark to watch that moment.
+- **Pictures:** save the map or a match card as a PNG.
 - **Vehicles:** health of the hull and of each part, and what every hit damaged.
 - **Grenades, smoke, drones and UAVs:** the way they came and where they went off.
 - **Objectives & FOBs:** ownership, ammo, build points, radio health, HAB state, and who built or dug down a FOB.
@@ -37,14 +40,14 @@ Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it.
 
 The page reads the file in your browser and does not upload it. A content security policy blocks connections from the page. There is no account and no tracking. The only thing it stores is the language you chose.
 
-Player names are hidden until you turn them on under Layers. Think of other people's privacy before you share a screenshot with names.
+Player names are hidden until you turn them on under Layers. The picture of a match card names only that player or the members of that squad, never the people they met. Think of other people's privacy before you share a picture with names.
 
 ## Limits
 
 - Tested with Squad 10.6.0 and 10.7.1. Recordings from other versions open with a warning, and some details may be missing or wrong.
-- Tested with four recordings of full matches: vanilla Tallil Outskirts, vanilla Narva and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
+- Tested with six recordings of full matches: vanilla Tallil Outskirts, Narva, Yehorivka and Al Basrah, and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
 - Tested in Chrome on Windows. Files can be up to 1 GiB.
-- The maps and icons come from the game and are in the `assets` folder. Without that folder the player shows a movement density layer and its own symbols. Maps from mods have no background.
+- The maps and icons come from the game and are in the `assets` folder. A page opened from your disk cannot save them, so its pictures come without the game's map and icons. Without that folder the player shows a movement density layer and its own symbols. Maps from mods have no background.
 - Smoke from vehicle launchers and mortars is not shown, because the recording has no object for it. The size of a smoke circle is not a measurement.
 - Some values are estimates and the player labels them that way. Do not use the results as the only evidence for a ban.
 

@@ -148,6 +148,42 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; margin: 18px
 dt { color: var(--soft); }
 dd { margin: 0; text-align: right; font-family: var(--din); }
 
+/* Match card */
+#card { width: min(1080px, 96vw); max-height: 94dvh; padding: 0; border-top: 4px solid var(--dot); overflow: auto; scrollbar-width: thin; }
+#cardHead { display: flex; align-items: flex-start; gap: 12px; padding: 18px 14px 0 24px; }
+#cardHead div { flex: 1; min-width: 0; }
+#cardHead h2 { font-size: 28px; line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
+#cardHead p { margin: 2px 0 0; color: var(--soft); }
+#closeCard { font-size: 22px; line-height: 1; padding: 6px 10px; }
+#cardTotals { display: flex; flex-wrap: wrap; gap: 6px 40px; padding: 16px 24px 4px; font-family: var(--din); }
+#cardTotals b { display: block; font-size: 36px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#cardTotals span { color: var(--soft); }
+#cardStrip { display: block; width: calc(100% - 48px); height: 104px; margin: 0 24px; cursor: pointer; }
+#cardKey { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 6px 24px 0; color: var(--soft); font-size: 13px; }
+#cardKey span::before { content: ""; display: inline-block; width: 3px; height: 12px; margin-right: 7px; vertical-align: -1px; background: var(--ink); }
+#cardKey :is(.life, .seat)::before { width: 16px; height: 9px; vertical-align: 0; --ink: var(--dot); }
+#cardKey .life::before { opacity: 0.45; }
+#cardKey .take { --ink: var(--down); }
+#cardKey .fall { --ink: var(--dead); }
+#cardKey .help { --ink: var(--up); }
+#cardBody { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; padding: 20px 24px; }
+#cardMap { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; cursor: pointer; }
+#cardLists { columns: 2 230px; column-gap: 28px; }
+#cardLists section { break-inside: avoid; margin-bottom: 20px; }
+#cardLists .wide { column-span: all; }
+#cardLists h3 { font: 600 16px/1.3 var(--din); margin: 0 0 4px; }
+#cardLists p { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
+#cardLists :is(section > div, button) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; width: 100%; padding: 4px 0; text-align: left; background: none; border-radius: 0; }
+#cardLists button:hover span { text-decoration: underline; }
+#cardLists button:focus-visible { outline-offset: -2px; }
+#cardLists span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cardLists b { font: 15px var(--din); font-variant-numeric: tabular-nums; }
+#cardLists small { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
+#cardLists .share { background: linear-gradient(var(--down) 0 0) 0 100% / var(--part) 2px no-repeat; margin-bottom: 4px; }
+#cardFoot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 24px; background: var(--panel); border-top: 1px solid var(--line); }
+#cardNote { flex: 1 1 160px; color: var(--soft); }
+#cardFoot label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
 /* Viewer */
 #viewer { height: calc(100dvh - 56px); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(350px, 27vw, 420px); }
 .wide #viewer { grid-template-columns: minmax(0, 1fr); }
@@ -363,6 +399,13 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   body:not(.wide):has(#info:not([hidden])) #viewer { grid-template-rows: minmax(150px, 1fr) minmax(250px, 56%) auto; }
   #info { max-height: 38%; padding: 10px 14px; }
   footer { padding: 6px 10px 8px; }
+  #cardBody { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
+  #cardHead { padding: 14px 8px 0 16px; }
+  #cardTotals { gap: 6px 24px; padding: 12px 16px 4px; }
+  #cardTotals b { font-size: 28px; }
+  #cardStrip { width: calc(100% - 32px); margin: 0 16px; }
+  #cardKey { padding: 6px 16px 0; }
+  #cardFoot { padding: 10px 16px; }
   /* The marked stretches of the timeline stay. */
   #server { display: none; }
   #keyMoments { height: 22px; }
@@ -414,6 +457,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
       </dl>
       <p data-i18n="guide.advanced"></p>
     </dialog>
+    <dialog id="card" aria-labelledby="cardName">
+      <div id="cardHead">
+        <div><h2 id="cardName"></h2><p id="cardRole"></p></div>
+        <button id="closeCard" class="quiet" data-i18n-label="ui.close">×</button>
+      </div>
+      <div id="cardTotals"></div>
+      <canvas id="cardStrip" role="img" data-i18n-label="card.strip" data-i18n-title="card.jump"></canvas>
+      <div id="cardKey"></div>
+      <div id="cardBody">
+        <canvas id="cardMap" role="img" data-i18n-label="card.map" data-i18n-title="card.jump"></canvas>
+        <div id="cardLists"></div>
+      </div>
+      <div id="cardFoot">
+        <span id="cardNote" role="status"></span>
+        <label><input type="checkbox" id="cardNames" /> <span data-i18n="layers.names"></span></label>
+        <button id="cardEvents" data-i18n="person.events"></button>
+        <button id="cardSave" class="primary" data-i18n="card.save"></button>
+      </div>
+    </dialog>
     <input hidden type="file" accept=".replay" id="file" />
     <main id="home">
       <div id="showcase">
@@ -444,7 +506,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
       </ol>
       <div id="footnote">
         <span data-i18n="home.support"></span>
-        <span>Open Replay V15, MIT</span>
+        <span>Open Replay, MIT</span>
         <a href="https://github.com/Thenoban/open-replay" target="_blank" rel="noopener" data-i18n="home.source"></a>
       </div>
     </main>
@@ -456,6 +518,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
           <button id="wide" data-i18n-title="map.panel" data-i18n-label="map.panel"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M11.5 3v12"/></svg></button>
           <button id="plus" data-i18n-title="map.in" data-i18n-label="map.in">+</button>
           <button id="minus" data-i18n-title="map.out" data-i18n-label="map.out">−</button>
+          <button id="saveMap" data-i18n-title="map.save" data-i18n-label="map.save"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5h3L6.5 3h5L13 5.5h3v9H2z"/><circle cx="9" cy="9.7" r="2.8"/></svg></button>
           <button id="fit" data-i18n-title="map.fit" data-i18n-label="map.fit"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button>
         </div>
         <div id="notice" role="status" hidden></div>
@@ -721,7 +784,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "roster.none": "Nobody matches at this moment.",
   "player.id": "Player {id}",
   "player.soldier": "Soldier {id}",
-  "player.show": "{side}. Show their events",
+  "player.show": "{side}. Show their match card",
   "player.reconnected": "The player reconnected, their score continues in the newer entry",
   "players.title": "Scoreboard",
   "players.top": "Only the top 10",
@@ -1002,6 +1065,43 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "UAV",
   "blow.left": "({hp} HP left)",
   "blow.burning": "Burning {n} s",
+  "map.save": "Save the map as a picture",
+  "saved.done": "Picture saved. Player names are hidden.",
+  "saved.names": "Picture saved. It shows player names.",
+  "saved.bare": "Picture saved without the game's map and icons. Those can only be saved on the website.",
+  "error.picture": "The picture could not be made.",
+  "card.open": "Match card",
+  "card.none": "The recording has too little about this.",
+  "card.save": "Save as a picture",
+  "card.strip": "The match from start to end",
+  "card.map": "Where it happened",
+  "card.jump": "Click a mark to go to that moment",
+  "card.minutes": "{n} min",
+  "card.members": { one: "{n} person", other: "{n} people" },
+  "card.alive": "Alive (min)",
+  "card.aliveTitle": "Time alive on the field",
+  "card.stood": "Squad exists",
+  "card.seated": "In a vehicle",
+  "card.took": "Downed an enemy, long line: they died",
+  "card.fell": "Went down, long line: died",
+  "card.helped": "Revived a teammate",
+  "card.people": "Members and their downs",
+  "card.weapons": "Downs by weapon",
+  "card.killed": "{n} died",
+  "card.farthest": "farthest {m}",
+  "card.noWeapon": "Weapon not recorded",
+  "card.missing": "The game counts {n} more, the recording does not say who.",
+  "card.victims": "Downed most often",
+  "card.killers": "Downed most often by",
+  "card.vehicles": "Time in vehicles",
+  "card.built": "Built and dug down",
+  "card.rally": "Rally",
+  "card.others": "Other structures",
+  "card.dug": "Enemy FOBs dug down",
+  "card.empty": "Nothing was recorded in this match.",
+  "card.living": "Alive",
+  "card.wreck": "Vehicle explosion",
+  "card.founder": "Created the squad",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).tr = {
@@ -1101,7 +1201,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "roster.none": "Bu anda eşleşen kimse yok.",
   "player.id": "Oyuncu {id}",
   "player.soldier": "Asker {id}",
-  "player.show": "{side}. Olaylarını göster",
+  "player.show": "{side}. Maç karnesini göster",
   "player.reconnected": "Oyuncu yeniden bağlandı, skoru yeni kaydında sürüyor",
   "players.title": "Skor tablosu",
   "players.top": "Yalnız ilk 10 oyuncu",
@@ -1382,6 +1482,43 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "İHA",
   "blow.left": "({hp} HP kaldı)",
   "blow.burning": "Yanma {n} sn",
+  "map.save": "Haritayı resim olarak indir",
+  "saved.done": "Resim indirildi. Oyuncu adları gizli.",
+  "saved.names": "Resim indirildi. Oyuncu adları görünüyor.",
+  "saved.bare": "Resim, oyunun harita ve simgeleri olmadan indirildi. Bunlar yalnız sitede kaydedilebilir.",
+  "error.picture": "Resim oluşturulamadı.",
+  "card.open": "Maç karnesi",
+  "card.none": "Kayıtta bunun için yeterli bilgi yok.",
+  "card.save": "Resim olarak indir",
+  "card.strip": "Maç boyunca olanlar",
+  "card.map": "Olanların haritadaki yeri",
+  "card.jump": "O ana gitmek için bir işarete tıkla",
+  "card.minutes": "{n} dk",
+  "card.members": "{n} kişi",
+  "card.alive": "Hayatta (dk)",
+  "card.aliveTitle": "Sahada hayatta geçen süre",
+  "card.stood": "Manga duruyor",
+  "card.seated": "Araçta",
+  "card.took": "Yaraladı, uzun çizgi: rakip öldü",
+  "card.fell": "Yaralandı, uzun çizgi: öldü",
+  "card.helped": "Canlandırdı",
+  "card.people": "Üyeler ve yaraladıkları",
+  "card.weapons": "Silaha göre yaralama",
+  "card.killed": "{n} öldü",
+  "card.farthest": "en uzak {m}",
+  "card.noWeapon": "Silah kayıtta yok",
+  "card.missing": "Oyun {n} yaralama daha sayıyor, kimi yaraladığı kayıtta yok.",
+  "card.victims": "En çok yaraladığı",
+  "card.killers": "En çok yaralayan",
+  "card.vehicles": "Araçta geçen süre",
+  "card.built": "Kurduğu ve söktüğü",
+  "card.rally": "Rally",
+  "card.others": "Diğer yapılar",
+  "card.dug": "Söktüğü rakip FOB",
+  "card.empty": "Bu maçta kayda geçen bir şey yok.",
+  "card.living": "Hayatta",
+  "card.wreck": "Araç patlaması",
+  "card.founder": "Mangayı kurdu",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).de = {
@@ -1481,7 +1618,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "roster.none": "Zu diesem Zeitpunkt passt niemand.",
   "player.id": "Spieler {id}",
   "player.soldier": "Soldat {id}",
-  "player.show": "{side}. Ereignisse anzeigen",
+  "player.show": "{side}. Spielkarte zeigen",
   "player.reconnected": "Der Spieler hat sich neu verbunden, sein Punktestand läuft im neueren Eintrag weiter",
   "players.title": "Punktetabelle",
   "players.top": "Nur die ersten 10",
@@ -1762,6 +1899,43 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "UAV",
   "blow.left": "(noch {hp} HP)",
   "blow.burning": "Brand {n} s",
+  "map.save": "Karte als Bild speichern",
+  "saved.done": "Bild gespeichert. Spielernamen sind verborgen.",
+  "saved.names": "Bild gespeichert. Es zeigt Spielernamen.",
+  "saved.bare": "Bild ohne Karte und Symbole des Spiels gespeichert. Diese lassen sich nur auf der Website speichern.",
+  "error.picture": "Das Bild konnte nicht erstellt werden.",
+  "card.open": "Spielkarte",
+  "card.none": "Die Aufnahme enthält dazu zu wenig.",
+  "card.save": "Als Bild speichern",
+  "card.strip": "Das Spiel von Anfang bis Ende",
+  "card.map": "Wo es geschah",
+  "card.jump": "Klicke auf eine Markierung, um dorthin zu springen",
+  "card.minutes": "{n} Min.",
+  "card.members": { one: "{n} Person", other: "{n} Personen" },
+  "card.alive": "Am Leben (Min.)",
+  "card.aliveTitle": "Zeit lebend auf dem Feld",
+  "card.stood": "Trupp besteht",
+  "card.seated": "Im Fahrzeug",
+  "card.took": "Gegner verwundet, langer Strich: gestorben",
+  "card.fell": "Verwundet, langer Strich: gestorben",
+  "card.helped": "Mitspieler wiederbelebt",
+  "card.people": "Mitglieder und ihre Downs",
+  "card.weapons": "Downs nach Waffe",
+  "card.killed": "{n} gestorben",
+  "card.farthest": "am weitesten {m}",
+  "card.noWeapon": "Waffe nicht aufgezeichnet",
+  "card.missing": "Das Spiel zählt {n} mehr, die Aufnahme nennt nicht wen.",
+  "card.victims": "Am häufigsten verwundet",
+  "card.killers": "Am häufigsten verwundet von",
+  "card.vehicles": "Zeit in Fahrzeugen",
+  "card.built": "Gebaut und abgebaut",
+  "card.rally": "Rally",
+  "card.others": "Andere Bauten",
+  "card.dug": "Abgebaute gegnerische FOBs",
+  "card.empty": "In diesem Spiel wurde nichts aufgezeichnet.",
+  "card.living": "Am Leben",
+  "card.wreck": "Fahrzeugexplosion",
+  "card.founder": "Gründete den Trupp",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).ru = {
@@ -1861,7 +2035,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "roster.none": "В этот момент никто не подходит.",
   "player.id": "Игрок {id}",
   "player.soldier": "Боец {id}",
-  "player.show": "{side}. Показать события игрока",
+  "player.show": "{side}. Показать карточку матча",
   "player.reconnected": "Игрок переподключился, его счёт продолжается в новой записи",
   "players.title": "Таблица счёта",
   "players.top": "Только первые 10",
@@ -2142,6 +2316,43 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "БПЛА",
   "blow.left": "(осталось {hp} HP)",
   "blow.burning": "Горение {n} с",
+  "map.save": "Сохранить карту как картинку",
+  "saved.done": "Картинка сохранена. Имена игроков скрыты.",
+  "saved.names": "Картинка сохранена. На ней видны имена игроков.",
+  "saved.bare": "Картинка сохранена без карты и значков игры. Их можно сохранить только на сайте.",
+  "error.picture": "Не удалось создать картинку.",
+  "card.open": "Карточка матча",
+  "card.none": "В записи слишком мало данных об этом.",
+  "card.save": "Сохранить как картинку",
+  "card.strip": "Матч от начала до конца",
+  "card.map": "Где это произошло",
+  "card.jump": "Нажмите на отметку, чтобы перейти к этому моменту",
+  "card.minutes": "{n} мин",
+  "card.members": { one: "{n} человек", few: "{n} человека", many: "{n} человек", other: "{n} человека" },
+  "card.alive": "В живых (мин)",
+  "card.aliveTitle": "Время в живых на поле",
+  "card.stood": "Отряд существует",
+  "card.seated": "В технике",
+  "card.took": "Ранил врага, длинная линия: тот погиб",
+  "card.fell": "Ранен, длинная линия: погиб",
+  "card.helped": "Поднял товарища",
+  "card.people": "Участники и их ранения врагов",
+  "card.weapons": "Ранения по оружию",
+  "card.killed": { one: "{n} погиб", few: "{n} погибли", many: "{n} погибли", other: "{n} погибли" },
+  "card.farthest": "до {m}",
+  "card.noWeapon": "Оружие не записано",
+  "card.missing": "Игра насчитала ещё {n}, но в записи не указано кого.",
+  "card.victims": "Чаще всего ранил",
+  "card.killers": "Чаще всего ранили",
+  "card.vehicles": "Время в технике",
+  "card.built": "Построено и выкопано",
+  "card.rally": "Ралли",
+  "card.others": "Другие постройки",
+  "card.dug": "Выкопанные вражеские FOB",
+  "card.empty": "В этом матче ничего не записано.",
+  "card.living": "В живых",
+  "card.wreck": "Взрыв техники",
+  "card.founder": "Создал отряд",
 };
 </script>
     <script>// Texts live in lang/*.js. This file picks a language and fills the page.
@@ -4303,6 +4514,25 @@ function habOpened(hab, radio) {
     .sort((a, b) => a - b)
     .find((t) => habState(hab, radio, t) === "open");
 }
+// A soldier bound to several player states has no owner.
+function ownerOf(a) {
+  if (!a?.bindings) return a?.owner;
+  const ids = new Set(a.bindings.filter((v, i) => i % 2 && v));
+  return ids.size === 1 ? [...ids][0] : undefined;
+}
+// Last sample at or before t. Stale samples are not used as a location.
+function placeOf(a, t, maxAge = 2000) {
+  const p = a?.points;
+  if (!p?.length || p[0] > t) return null;
+  let lo = 0,
+    hi = p.length / 6;
+  while (lo + 1 < hi) {
+    const k = (lo + hi) >> 1;
+    if (p[6 * k] <= t) lo = k;
+    else hi = k;
+  }
+  return t - p[6 * lo] <= maxAge ? [p[6 * lo + 1], p[6 * lo + 2]] : null;
+}
 // Match summary built only from decoded records. Times in ms, positions in cm.
 function summarize(match) {
   const RADIUS = 15000, // cm around the seed wound
@@ -4312,12 +4542,6 @@ function summarize(match) {
   const tracks = new Map(match.tracks.map((a) => [a.id, a]));
   const bySide = () => Object.fromEntries(match.sides.map((s) => [s, 0]));
 
-  // Same rule as the viewer: a soldier bound to several player states has no owner.
-  function owner(a) {
-    if (!a?.bindings) return a?.owner;
-    const ids = new Set(a.bindings.filter((v, i) => i % 2 && v));
-    return ids.size === 1 ? [...ids][0] : undefined;
-  }
   // The game's own scoreboard. A state that was continued after a reconnect shows
   // nothing, because its counters live on in the newer state. Counters the game did
   // not carry over are added there.
@@ -4336,10 +4560,12 @@ function summarize(match) {
       deaths: pick("deaths"),
       wounds: pick("wounds"),
       revives: pick("revives"),
+      vehicles: pick("vehicles"),
+      teamkills: pick("teamkills"),
       score: last ? p?.score?.at(-1) || 0 : null,
     };
   }
-  const owners = new Map(match.tracks.map((a) => [a.id, owner(a)]));
+  const owners = new Map(match.tracks.map((a) => [a.id, ownerOf(a)]));
   const rows = new Map(),
     unowned = { wounded: 0, downs: 0, hits: 0 };
   for (const a of match.tracks) {
@@ -4362,20 +4588,6 @@ function summarize(match) {
     return a.side === b.side ? "friendly" : "enemy";
   }
 
-  // Last sample at or before t. Stale samples are not used as a location.
-  function where(a, t, maxAge = 2000) {
-    const p = a?.points;
-    if (!p?.length || p[0] > t) return null;
-    let lo = 0,
-      hi = p.length / 6;
-    while (lo + 1 < hi) {
-      const k = (lo + hi) >> 1;
-      if (p[6 * k] <= t) lo = k;
-      else hi = k;
-    }
-    return t - p[6 * lo] <= maxAge ? [p[6 * lo + 1], p[6 * lo + 2]] : null;
-  }
-
   const rides = new Map();
   for (const r of match.rides || []) {
     if (!rides.has(r.soldier)) rides.set(r.soldier, []);
@@ -4390,7 +4602,7 @@ function summarize(match) {
     if (type === "lost") {
       lost++;
       // A parked vehicle may stay silent for long, its last position still holds.
-      const xy = where(tracks.get(id), ms, Infinity);
+      const xy = placeOf(tracks.get(id), ms, Infinity);
       if (xy) losses.push({ ms, x: xy[0], y: xy[1] });
     }
     if (type === "hit" && relation(id, d?.source) === "enemy") credit(d.source, "hits");
@@ -4404,7 +4616,7 @@ function summarize(match) {
     if (side) downs[side]++;
     // A seated soldier stops sending positions, so use the vehicle instead.
     const ride = rides.get(id)?.find((r) => r.start <= ms && ms <= r.end);
-    const xy = where(tracks.get(id), ms) || where(tracks.get(ride?.vehicle), ms);
+    const xy = placeOf(tracks.get(id), ms) || placeOf(tracks.get(ride?.vehicle), ms);
     if (xy) placed.push({ ms, side, x: xy[0], y: xy[1] });
   }
   placed.sort((a, b) => a.ms - b.ms);
@@ -4515,7 +4727,217 @@ function summarize(match) {
     ),
   };
 }
-if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt, vehicleBlows });
+// The whole match of one player or one squad. Totals are the game's own counters. The lists
+// come from events, so they are shorter where the recording does not name who did it.
+function cardsOf(match, overview) {
+  const tracks = new Map(match.tracks.map((a) => [a.id, a])),
+    newer = new Map();
+  for (const [id, p] of Object.entries(match.players)) if (p.restored) newer.set(p.restored, +id);
+  // A reconnect makes a new player state. Both are one person, named by the newest.
+  const person = (id) => {
+    while (newer.has(id)) id = newer.get(id);
+    return id;
+  };
+  const states = new Map();
+  for (const id of Object.keys(match.players).map(Number))
+    states.set(person(id), [...(states.get(person(id)) || []), id]);
+  const owners = new Map(match.tracks.map((a) => [a.id, a.side && ownerOf(a)])),
+    whose = (track) => owners.get(track) && person(owners.get(track));
+  const rides = new Map();
+  for (const r of match.rides || [])
+    if (r.end > r.start && owners.get(r.soldier) === r.player) rides.set(r.soldier, [...(rides.get(r.soldier) || []), r]);
+  const rideAt = (track, t) => rides.get(track)?.find((r) => r.start <= t && t <= r.end),
+    // A seated soldier stops sending positions, so use the vehicle instead.
+    spot = (track, t) => placeOf(tracks.get(track), t) || placeOf(tracks.get(rideAt(track, t)?.vehicle), t, Infinity);
+
+  // One take is an enemy, a teammate or oneself put on the ground, or killed outright.
+  const order = { hit: 0, down: 1, up: 2, dead: 3 },
+    takes = [],
+    revives = [],
+    falls = new Map(),
+    open = new Map(),
+    hits = new Map();
+  for (const [ms, id, type, , d] of match.events.filter((e) => e[2] in order).sort((a, b) => a[0] - b[0] || order[a[2]] - order[b[2]])) {
+    const by = whose(d?.source);
+    if (type === "hit") {
+      if (d?.causer) hits.set(id, { ms, by, weapon: d.causer });
+      continue;
+    }
+    if (type === "up") {
+      revives.push({ ms, by, who: whose(id), body: id, source: d?.source });
+      open.delete(id);
+      continue;
+    }
+    let take = type === "dead" && open.get(id);
+    if (!take) {
+      const hit = hits.get(id),
+        to = spot(id, ms),
+        from = by && spot(d.source, ms),
+        a = tracks.get(id),
+        b = tracks.get(d?.source);
+      take = { ms, victim: whose(id), by, body: id, source: d?.source, at: to, from,
+        weapon: d?.causer ?? (type === "dead" && hit && hit.by === by && ms - hit.ms < 1000 ? hit.weapon : undefined),
+        kind: !a?.side || !b?.side ? "unknown" : a === b || (by && by === whose(id)) ? "self" : a.side === b.side ? "friendly" : "enemy",
+        range: to && from ? Math.hypot(to[0] - from[0], to[1] - from[1]) / 100 : undefined,
+        ride: by && rideAt(d.source, ms)?.role,
+        killed: false };
+      takes.push(take);
+      if (type === "down") open.set(id, take);
+    }
+    if (type === "dead") {
+      take.killed = true;
+      open.delete(id);
+      falls.set(id, ms);
+    }
+  }
+
+  const merge = (list) => {
+    const out = [];
+    for (const [from, to] of list.sort((a, b) => a[0] - b[0]))
+      if (out.length && from <= out.at(-1)[1]) out.at(-1)[1] = Math.max(out.at(-1)[1], to);
+      else out.push([from, to]);
+    return out;
+  };
+  const total = (list) => list.reduce((n, [from, to]) => n + to - from, 0);
+  const count = (list, key) => {
+    const found = new Map();
+    for (const item of list) if (item[key]) found.set(item[key], (found.get(item[key]) || 0) + 1);
+    return [...found].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count || a.id - b.id);
+  };
+  const clip = (list, [from, to]) => list.map(([a, b]) => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => a < b);
+  // Stretches of a [ms, value, ...] history until the state ends.
+  const stretches = (history, end) => {
+    const out = [];
+    for (let i = 0; i < (history?.length || 0); i += 2) {
+      const to = Math.min(history[i + 2] ?? Infinity, end, match.duration);
+      if (history[i + 1] && to > history[i])
+        if (out.at(-1)?.value === history[i + 1] && out.at(-1).to === history[i]) out.at(-1).to = to;
+        else out.push({ value: history[i + 1], from: history[i], to });
+    }
+    return out;
+  };
+  const bodies = (id) => match.tracks.filter((a) => a.side && whose(a.id) === id),
+    livesOf = (id) =>
+      merge(bodies(id).map((a) => {
+        const from = Math.min(a.bindings ? a.bindings[a.bindings.findIndex((v, i) => i % 2 && v) - 1] : a.points[0], ...(rides.get(a.id) || []).map((r) => r.start));
+        return [from, Math.max(from, Math.min(falls.get(a.id) ?? a.end ?? match.duration, match.duration))];
+      })),
+    ridesOf = (id) => bodies(id).flatMap((a) => (rides.get(a.id) || []).map((r) => ({ ...r, end: Math.min(r.end, match.duration) })));
+  // Time by vehicle type. Changing the seat does not make it a second ride.
+  function vehicles(list) {
+    const types = new Map();
+    for (const r of list) {
+      if (!types.has(r.role)) types.set(r.role, new Map());
+      const own = types.get(r.role);
+      own.set(r.vehicle, [...(own.get(r.vehicle) || []), [r.start, r.end]]);
+    }
+    return [...types].map(([name, own]) => ({ name, count: own.size, ms: total(merge([...own.values()].flat().map((x) => [...x]))) }))
+      .sort((a, b) => b.ms - a.ms);
+  }
+  // What both kinds of card show, from lists that already belong to their owner.
+  function common(did, got, gave, had, built, seats) {
+    const weapons = new Map();
+    for (const t of did) {
+      if (!weapons.has(t.weapon)) weapons.set(t.weapon, { name: t.weapon, count: 0, killed: 0, range: 0 });
+      const w = weapons.get(t.weapon);
+      w.count++;
+      w.killed += t.killed;
+      w.range = Math.max(w.range, t.range || 0);
+    }
+    return {
+      takes: did,
+      taken: got,
+      revives: gave,
+      revived: had,
+      // Unknown weapons close the list.
+      weapons: [...weapons.values()].sort((a, b) => !a.name - !b.name || b.count - a.count || b.killed - a.killed),
+      victims: count(did, "victim"),
+      killers: count(got.filter((t) => t.kind === "enemy"), "by"),
+      farthest: did.filter((t) => t.range).sort((a, b) => b.range - a.range)[0],
+      built: count(built.map((o) => ({ marker: o.marker })), "marker").map(({ id, count }) => ({ marker: id, count })),
+      rides: vehicles(seats),
+      seated: merge(seats.map((r) => [r.start, r.end])),
+    };
+  }
+  function player(any) {
+    const id = person(any),
+      rows = overview.players.filter((p) => person(p.id) === id),
+      row = rows.find((p) => p.id === id) || rows[0];
+    if (!row) return null;
+    const own = states.get(id) || [id],
+      did = takes.filter((t) => t.by === id && t.kind === "enemy"),
+      lives = livesOf(id),
+      card = common(did, takes.filter((t) => t.victim === id), revives.filter((r) => r.by === id), revives.filter((r) => r.who === id),
+        (match.objects || []).filter((o) => o.by && person(o.by) === id), ridesOf(id));
+    const kits = new Map();
+    for (const state of own)
+      for (const { value, from, to } of stretches(match.players[state]?.kit, match.players[state]?.end ?? Infinity))
+        kits.set(value, (kits.get(value) || 0) + total(clip(lives, [from, to])));
+    return Object.assign(card, {
+      id,
+      side: row.side,
+      totals: row,
+      missing: Math.max(0, (row.wounds || 0) - did.length),
+      lives,
+      alive: total(lives),
+      seatedMs: total(card.seated),
+      falls: bodies(id).map((a) => falls.get(a.id)).filter((t) => t != null).sort((a, b) => a - b),
+      kits: [...kits].map(([name, ms]) => ({ name, ms })).filter((k) => k.ms > 0).sort((a, b) => b.ms - a.ms),
+      squads: own.flatMap((state) => stretches(match.players[state]?.squad, match.players[state]?.end ?? Infinity)
+        .map(({ value, from, to }) => ({ id: value, from, to }))).sort((a, b) => a.from - b.from),
+      dug: overview.bases.filter((b) => b.lost && b.takedown?.dug.some((d) => d.sure && person(d.player) === id)).map((b) => b.radio.end),
+    });
+  }
+  const KEYS = ["kills", "wounds", "deaths", "revives"];
+  function squad(id) {
+    const info = match.squads?.[id];
+    if (!info) return null;
+    const stays = [];
+    for (const [state, p] of Object.entries(match.players))
+      for (const { value, from, to } of stretches(p.squad, p.end ?? Infinity))
+        if (value === id) stays.push({ state: +state, id: person(+state), from, to });
+    if (!stays.length) return null;
+    const members = new Map(),
+      inside = (who, t) => stays.some((s) => s.id === who && s.from <= t && t < s.to);
+    for (const { state, id: who, from, to } of stays) {
+      if (!members.has(who)) members.set(who, { id: who, ms: 0, led: 0, kills: 0, wounds: 0, deaths: 0, revives: 0 });
+      const m = members.get(who),
+        p = match.players[state],
+        end = valueAt(p.tally, to) || {};
+      // A restored state starts with the counters of the old connection.
+      let start = valueAt(p.tally, from);
+      if (p.restored && p.tally && from <= p.tally[0]) start = p.tally[1];
+      m.ms += to - from;
+      for (const key of KEYS) m[key] += Math.max(0, (end[key] || 0) - (start?.[key] || 0));
+      for (const lead of stretches(match.leaders?.[id], info.end ?? Infinity))
+        if (lead.value === state) m.led += Math.max(0, Math.min(to, lead.to) - Math.max(from, lead.from));
+    }
+    const list = [...members.values()].sort((a, b) => b.wounds - a.wounds || b.kills - a.kills || b.ms - a.ms || a.id - b.id),
+      from = Math.min(...stays.map((s) => s.from)),
+      to = Math.max(...stays.map((s) => s.to)),
+      seats = list.flatMap((m) => ridesOf(m.id)).flatMap((r) =>
+        stays.filter((s) => s.id === person(r.player)).flatMap((s) => clip([[r.start, r.end]], [s.from, s.to]).map(([start, end]) => ({ ...r, start, end })))),
+      side = overview.players.find((p) => members.has(person(p.id)))?.side;
+    return Object.assign(
+      common(takes.filter((t) => t.kind === "enemy" && inside(t.by, t.ms)), takes.filter((t) => inside(t.victim, t.ms)),
+        revives.filter((r) => inside(r.by, r.ms)), revives.filter((r) => inside(r.who, r.ms)),
+        (match.objects || []).filter((o) => o.by && inside(person(o.by), o.start)), seats),
+      {
+        id,
+        side,
+        members: list,
+        founder: info.founder && person(info.founder),
+        totals: Object.fromEntries(KEYS.map((key) => [key, list.reduce((n, m) => n + m[key], 0)])),
+        lives: merge(stays.map((s) => [s.from, s.to])),
+        from,
+        to,
+        falls: takes.filter((t) => t.killed && inside(t.victim, t.ms)).map((t) => t.ms),
+      },
+    );
+  }
+  return { person, player, squad };
+}
+if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt, vehicleBlows, cardsOf });
 </script>
     <script>// Generated. Which game icon a class uses, and which ground a minimap covers: file, x, y, width, height in cm.
 globalThis.replayAtlas = {
@@ -4853,8 +5275,9 @@ globalThis.replayZones = {
 </script>
     <script>"use strict";
 const $ = (id) => document.getElementById(id),
-  map = $("map"),
-  ctx = map.getContext("2d");
+  map = $("map");
+// A saved picture is painted into another canvas for a moment.
+let ctx = map.getContext("2d");
 const colors = ["#56caff", "#ff9769", "#95e382", "#f5d472"],
   eventMarks = { lost: ["#c58cf5", 24], dead: ["#f0524f", 19], down: ["#f2b63c", 14], up: ["#6fd392", 10], hit: ["#8b979c", 6] },
   icons = {
@@ -5010,6 +5433,8 @@ function start(data) {
   playerFilter = null;
   preparePeople();
   overview = summarize(match);
+  cards = null;
+  $("card").close();
   sortKey = "kills";
   allPlayers = false;
   hoverTime = null;
@@ -5731,7 +6156,7 @@ addEventListener("change", (e) => {
 window.onkeydown = (e) => {
   if (e.key === "Tab") mouseFocus = false;
   const { tagName, id } = e.target;
-  if (!match || $("guide").open || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
+  if (!match || $("guide").open || $("card").open || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space" && !mouseFocus && ["BUTTON", "SUMMARY"].includes(tagName)) return;
   if (id === "seek" && e.key.startsWith("Arrow")) e.preventDefault();
@@ -5820,7 +6245,7 @@ function classIcon(name) {
 }
 // The white icon in one colour, its dark outline stays. Null while it is not loaded.
 function picture(name, color) {
-  if (!name) return null;
+  if (!name || plain) return null;
   let source = sources.get(name);
   if (!source) {
     sources.set(name, (source = new Image()));
@@ -5893,10 +6318,12 @@ async function terrainLoad(url, optional) {
   }
   if (session !== match) return;
   terrain = im;
+  im.own = /^(blob|data):/.test(url);
   $("art").disabled = false;
   $("art").checked = true;
   $("density").checked = false;
   paint();
+  if ($("card").open) drawCard();
 }
 $("mapFile").onclick = () => $("picture").click();
 $("picture").onchange = async (e) => {
@@ -5918,7 +6345,7 @@ $("picture").onchange = async (e) => {
   }
 };
 function ground() {
-  const art = terrain && extent && $("art").checked;
+  const art = terrain && extent && $("art").checked && usable(terrain);
   if (art) {
     const [x, y, w, h] = extent;
     ctx.save();
@@ -5926,7 +6353,7 @@ function ground() {
     ctx.drawImage(terrain, X(x), Y(y), w * zoom, h * zoom);
     ctx.restore();
   }
-  if ($("density").checked && heat)
+  if (($("density").checked || (plain && $("art").checked && !art)) && heat)
     ctx.drawImage(
       heat.canvas,
       X(heat.left),
@@ -6414,6 +6841,9 @@ function squadCards() {
       const names = make("div");
       if (leader) names.append(person(leader, say(at(s.command) ? "unit.commander" : "unit.leader")));
       if (s.founder && s.founder !== leader) names.append(person(s.founder, say("squad.founder")));
+      const report = make("button", say("card.open"));
+      report.onclick = () => openCard("squad", s.id);
+      names.append(report);
       card.append(names);
       out.append(card);
     }
@@ -6490,6 +6920,7 @@ $("names").onchange = () => {
   playerTable();
   nameMachines();
   paint();
+  if ($("card").open) drawCard();
 };
 for (const key of ["art", "fire", "impacts", "tags", "loose", "reach", "marksLead", "marksTeam", "marksFoe"]) $(key).onchange = paint;
 $("wide").onclick = () => {
@@ -6924,6 +7355,7 @@ function unitControls(a) {
         },
       ]));
   } else if (p) {
+    action(say("card.open"), () => openCard("player", p.id));
     action(say("person.events"), () => byPlayer(p.id));
     const idx = p.lives.indexOf(a);
     note(say("person.life", { name: personName(p.id), i: idx + 1, total: p.lives.length }));
@@ -7761,7 +8193,7 @@ function playerTable() {
     open.style.setProperty("--dot", colors[match.sides.indexOf(p.side) % 4]);
     open.textContent = personName(p.id);
     open.title = say("player.show", { side: p.side });
-    open.onclick = () => byPlayer(p.id);
+    open.onclick = () => openCard("player", p.id);
     th.append(open);
     tr.append(th);
     for (const key of ["kills", "deaths", "wounds", "revives", "score"]) {
@@ -7870,6 +8302,439 @@ function overviewFrame() {
   momentRow = next;
 }
 
+// The match card of one player or squad. summary.js counts, this part draws it twice:
+// in the dialog and as a picture to share.
+const DIN = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif',
+  INK = { ground: "#1b1f22", panel: "#23282b", raised: "#2e3538", line: "#3a4246", text: "#f1f3f2", soft: "#b4bdbf", take: "#f2b63c", fall: "#f0524f", help: "#6fd392" };
+let cards, card, cardKind, cardSpots, cardTicks;
+const sideColor = (side) => (match.sides.includes(side) ? colors[match.sides.indexOf(side) % 4] : INK.soft),
+  minutes = (ms) => say("card.minutes", { n: Math.round(ms / 60000) }),
+  meters = (m) => fmt(Math.round(m)) + " m";
+function openCard(kind, id) {
+  cards ??= cardsOf(match, overview);
+  const next = cards[kind](id);
+  if (!next) return notice("card.none");
+  card = next;
+  cardKind = kind;
+  playing = false;
+  paint();
+  $("cardNote").textContent = "";
+  if (!$("card").open) $("card").showModal();
+  drawCard();
+  $("card").scrollTop = 0;
+}
+$("closeCard").onclick = () => $("card").close();
+$("card").onclick = (e) => {
+  // Only the backdrop: the dialog itself has no uncovered area of its own.
+  const box = $("card").getBoundingClientRect();
+  if (e.target === $("card") && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) $("card").close();
+};
+$("cardNames").onchange = () => $("names").click();
+$("cardEvents").onclick = () => {
+  $("card").close();
+  byPlayer(card.id);
+};
+const cardName = () => (cardKind === "squad" ? squadLabel(card.id) : personName(card.id));
+function cardRole() {
+  if (cardKind === "squad")
+    return [card.side, say("card.members", { n: card.members.length }), clock(card.from) + "–" + clock(card.to)].filter(Boolean).join(", ");
+  return [card.side, ...card.kits.slice(0, 3).map((k) => kitName(k.name) + " " + minutes(k.ms))].filter(Boolean).join(", ");
+}
+function cardTotals() {
+  const { totals: t } = card,
+    number = (n) => (n == null ? "–" : fmt(Math.round(n)));
+  return [
+    ["wounds", number(t.wounds)],
+    ["kills", number(t.kills)],
+    ["deaths", number(t.deaths)],
+    ["revives", number(t.revives)],
+    ...(cardKind === "squad" ? [] : [["score", number(t.score)]]),
+  ].map(([key, value]) => [value, say("col." + key), say("col." + key + "Title")])
+    .concat(cardKind === "squad" ? [] : [[String(Math.round(card.alive / 60000)), say("card.alive"), say("card.aliveTitle")]]);
+}
+const weaponNote = (w) =>
+  [say("card.killed", { n: w.killed }), w.range && say("card.farthest", { m: meters(w.range) })].filter(Boolean).join(", ");
+// People near a wreck that blows up are credited to whoever destroyed it.
+const weaponName = (name) => (!name ? say("card.noWeapon") : /knocked|destroyed/i.test(name) ? say("card.wreck") : role({ name }));
+const cardKey = () => [
+  ["life", say(cardKind === "squad" ? "card.stood" : "card.living")],
+  ["seat", say("card.seated")],
+  ["take", say("card.took")],
+  ["fall", say("card.fell")],
+  ["help", say("card.helped")],
+];
+// The match as one line: time alive, time in vehicles, what the player did above it and
+// what happened to them below it.
+function drawStrip(c, w) {
+  const x = (t) => (t / match.duration) * w,
+    color = sideColor(card.side),
+    ticks = [];
+  c.fillStyle = INK.line;
+  c.fillRect(0, 43, w, 2);
+  c.fillStyle = color;
+  for (const [from, to] of card.lives) {
+    c.globalAlpha = 0.45;
+    c.fillRect(x(from), 36, Math.max(1, x(to) - x(from) - 1), 16);
+  }
+  c.globalAlpha = 1;
+  for (const [from, to] of card.seated) c.fillRect(x(from), 36, Math.max(1, x(to) - x(from) - 1), 16);
+  const mark = (item, ink, top, height) => {
+    c.fillStyle = ink;
+    c.fillRect(Math.min(w - 2, x(item.ms)), top, 2, height);
+    ticks.push({ x: x(item.ms), item });
+  };
+  for (const r of card.revives) mark({ ...r, body: r.source }, INK.help, 24, 10);
+  for (const t of card.takes) mark({ ms: t.ms, body: t.source }, INK.take, t.killed ? 6 : 16, t.killed ? 28 : 18);
+  for (const t of card.taken) mark(t, INK.fall, 54, t.killed ? 26 : 14);
+  c.fillStyle = INK.soft;
+  c.font = "12px " + DIN;
+  const parts = w > 600 ? 8 : 4;
+  for (let i = 0; i <= parts; i++) {
+    c.textAlign = i === 0 ? "left" : i === parts ? "right" : "center";
+    c.fillText(clock((match.duration * i) / parts), (w * i) / parts, 98);
+  }
+  c.textAlign = "left";
+  return ticks;
+}
+// Where it happened: enemies put down with a line from the shooter, and own falls.
+function drawPlaces(c, size) {
+  const points = [...card.takes.flatMap((t) => [t.at, t.from]), ...card.taken.map((t) => t.at)].filter(Boolean),
+    spots = [];
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, size, size);
+  c.clip();
+  c.fillStyle = "#15191b";
+  c.fillRect(0, 0, size, size);
+  let box = extent ? [extent[0], extent[1], extent[0] + extent[2], extent[1] + extent[3]] : heat ? [heat.left, heat.top, heat.left + heat.side, heat.top + heat.side] : [-1e5, -1e5, 1e5, 1e5];
+  if (points.length) box = [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))];
+  const span = Math.max(40000, (box[2] - box[0]) * 1.2, (box[3] - box[1]) * 1.2),
+    left = (box[0] + box[2] - span) / 2,
+    top = (box[1] + box[3] - span) / 2,
+    k = size / span,
+    at2 = ([x, y]) => [(x - left) * k, (y - top) * k];
+  if (terrain && extent && usable(terrain)) {
+    c.globalAlpha = 0.6;
+    c.drawImage(terrain, ...at2(extent), extent[2] * k, extent[3] * k);
+    c.globalAlpha = 1;
+  } else if (heat) c.drawImage(heat.canvas, ...at2([heat.left, heat.top]), heat.side * k, heat.side * k);
+  const dot = (t, color, fall) => {
+    if (!t.at) return;
+    const [x, y] = at2(t.at);
+    c.lineWidth = 1.5;
+    if (t.from && !fall) {
+      c.strokeStyle = color;
+      c.globalAlpha = 0.6;
+      c.beginPath();
+      c.moveTo(...at2(t.from));
+      c.lineTo(x, y);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    c.strokeStyle = INK.ground;
+    c.fillStyle = color;
+    if (fall) {
+      for (const [ink, wide] of [[INK.ground, 5], [color, 2.5]]) {
+        c.strokeStyle = ink;
+        c.lineWidth = wide;
+        c.beginPath();
+        c.moveTo(x - 4.5, y - 4.5);
+        c.lineTo(x + 4.5, y + 4.5);
+        c.moveTo(x + 4.5, y - 4.5);
+        c.lineTo(x - 4.5, y + 4.5);
+        c.stroke();
+      }
+    } else {
+      c.beginPath();
+      c.arc(x, y, 5, 0, 7);
+      c.fill();
+      c.stroke();
+    }
+    spots.push({ x, y, item: { ms: t.ms, body: fall ? t.body : t.source } });
+  };
+  for (const t of card.takes) dot(t, INK.take);
+  for (const t of card.taken) dot(t, INK.fall, true);
+  const step = [5000, 10000, 20000, 50000, 100000, 200000].filter((v) => v * k < size / 2.5).at(-1) || 5000;
+  c.fillStyle = "#1b1f22cc";
+  c.fillRect(8, size - 30, step * k + 12, 22);
+  c.fillStyle = INK.text;
+  c.fillRect(14, size - 13, step * k, 2);
+  c.font = "12px " + DIN;
+  c.fillText(step / 100 + " m", 14, size - 17);
+  c.restore();
+  return spots;
+}
+function builtRows() {
+  const built = (marker) => card.built.find((b) => b.marker === marker)?.count || 0,
+    others = card.built.reduce((n, b) => n + (["FOB", "HAB", "RP"].includes(b.marker) ? 0 : b.count), 0);
+  return [["FOB", built("FOB")], ["HAB", built("HAB")], [say("card.rally"), built("RP")], [say("card.others"), others], [say("card.dug"), card.dug?.length || 0]]
+    .filter(([, n]) => n)
+    .map(([name, n]) => [name, fmt(n)]);
+}
+function sharp(canvas, w, h) {
+  const d = devicePixelRatio || 1;
+  canvas.width = w * d;
+  canvas.height = h * d;
+  const c = canvas.getContext("2d");
+  c.scale(d, d);
+  return c;
+}
+function drawCard() {
+  $("cardNames").checked = $("names").checked;
+  $("cardEvents").hidden = cardKind === "squad";
+  $("card").style.setProperty("--dot", sideColor(card.side));
+  $("cardName").textContent = cardName();
+  $("cardRole").textContent = cardRole();
+  $("cardTotals").replaceChildren(...cardTotals().map(([value, label, tip]) => {
+    const box = make("div");
+    box.title = tip;
+    box.append(make("b", value), make("span", label));
+    return box;
+  }));
+  $("cardKey").replaceChildren(...cardKey().map(([name, text]) => make("span", text, name)));
+  const strip = $("cardStrip"),
+    place = $("cardMap");
+  cardTicks = drawStrip(sharp(strip, strip.clientWidth, 104), strip.clientWidth);
+  cardSpots = drawPlaces(sharp(place, place.clientWidth, place.clientWidth), place.clientWidth);
+  const lists = [],
+    section = (title, rows, className) => {
+      if (!rows.length) return;
+      const box = make("section", null, className);
+      box.append(make("h3", title), ...rows);
+      lists.push(box);
+    },
+    row = (name, value, note, action) => {
+      const el = make(action ? "button" : "div");
+      el.append(make("span", name), make("b", value));
+      if (note) el.append(make("small", note));
+      if (action) el.onclick = action;
+      return el;
+    },
+    person = ({ id, count }) => row(personName(id), fmt(count), null, () => openCard("player", id));
+  if (cardKind === "squad") {
+    section(say("card.people"), card.members.map((m) =>
+      row(personName(m.id), fmt(m.wounds), [
+        m.led > m.ms / 2 && say("unit.leader"),
+        m.id === card.founder && say("card.founder"),
+        say("tally.kills", { n: m.kills }), say("tally.deaths", { n: m.deaths }), say("tally.revives", { n: m.revives }), minutes(m.ms),
+      ].filter(Boolean).join(", "), () => openCard("player", m.id))), "wide");
+  }
+  const best = card.weapons[0]?.count || 1;
+  section(say("card.weapons"), card.weapons.slice(0, 7).map((w) => {
+    const el = row(weaponName(w.name), fmt(w.count), weaponNote(w));
+    el.style.setProperty("--part", (100 * w.count) / best + "%");
+    el.className = "share";
+    return el;
+  }));
+  if (card.missing) lists.at(-1)?.append(make("p", say("card.missing", { n: card.missing })));
+  section(say("card.victims"), card.victims.slice(0, 5).map(person));
+  section(say("card.killers"), card.killers.slice(0, 5).map(person));
+  section(say("card.vehicles"), card.rides.slice(0, 5).map((r) => row(role(r), minutes(r.ms))));
+  if (cardKind === "player") {
+    section(say("squads.title"), card.squads.filter((s) => match.squads[s.id]).map((s) =>
+      row(squadLabel(s.id), clock(s.from) + "–" + clock(s.to), null, () => openCard("squad", s.id))));
+  }
+  section(say("card.built"), builtRows().map(([name, n]) => row(name, n)));
+  if (!lists.length) lists.push(make("p", say("card.empty")));
+  $("cardLists").replaceChildren(...lists);
+}
+// Three seconds before the moment, following the soldier it is about.
+function showInstant({ ms, body }) {
+  $("card").close();
+  focusEvent = null;
+  selectedContact = null;
+  time = Math.max(0, ms - 3000);
+  playing = true;
+  last = performance.now();
+  paint();
+  if (tracks.has(body)) focusUnit(tracks.get(body));
+}
+const nearest = (list, reach) => list.filter((s) => s.away <= reach).sort((a, b) => a.away - b.away)[0];
+$("cardStrip").onclick = (e) => {
+  const hit = nearest(cardTicks.map((s) => ({ ...s, away: Math.abs(s.x - e.offsetX) })), 6);
+  const ms = (e.offsetX / $("cardStrip").clientWidth) * match.duration;
+  showInstant(hit?.item || { ms: ms + 3000, body: match.tracks.find((a) => cardKind === "player" && a.owner && cards.person(a.owner) === card.id && a.enter <= ms && ms <= a.end)?.id });
+};
+$("cardMap").onclick = (e) => {
+  const hit = nearest(cardSpots.map((s) => ({ ...s, away: Math.hypot(s.x - e.offsetX, s.y - e.offsetY) })), 12);
+  if (hit) showInstant(hit.item);
+};
+
+// Pictures. A page opened from disk may show the game's images but not save them. The
+// picture is then painted again without them.
+let plain = false;
+const usable = (image) => !plain || image.own;
+async function savePicture(name, width, height, scale, draw) {
+  for (plain of [false, true]) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const c = canvas.getContext("2d"),
+      bare = plain;
+    c.scale(scale, scale);
+    try {
+      draw(c);
+      const ready = new Promise((done) => canvas.toBlob(done, "image/png"));
+      plain = false;
+      const blob = await ready;
+      if (!blob) return "error.picture";
+      const link = make("a"),
+        url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = name + ".png";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return bare ? "saved.bare" : $("names").checked ? "saved.names" : "saved.done";
+    } catch (e) {
+      plain = false;
+      if (bare || e.name !== "SecurityError") return "error.picture";
+    }
+  }
+}
+const fileStem = () => "open-replay-" + match.layer.replace(/[^\w-]+/g, "-").toLowerCase();
+function signature(c, w, y) {
+  c.font = "16px " + DIN;
+  c.fillStyle = INK.soft;
+  c.textAlign = "right";
+  c.fillText("Open Replay, thenoban.github.io/open-replay", w, y);
+  c.textAlign = "left";
+}
+$("saveMap").onclick = async () => {
+  const w = width,
+    h = height;
+  notice(await savePicture(fileStem() + "-" + clock(time).replace(":", "-"), w, h + 76, Math.max(2, devicePixelRatio || 1), (c) => {
+    c.fillStyle = INK.panel;
+    c.fillRect(0, 0, w, h + 76);
+    c.fillStyle = INK.text;
+    c.font = "600 20px " + DIN;
+    c.fillText(clock(time), 14, 29);
+    let x = 14 + c.measureText(clock(time)).width + 22;
+    match.sides.forEach((side, i) => {
+      const text = side + "  " + (at(overview.tickets[side]) ?? "–");
+      c.fillStyle = colors[i % 4];
+      c.fillRect(x, 15, 5, 17);
+      c.fillStyle = INK.text;
+      c.fillText(text, x + 12, 29);
+      x += 12 + c.measureText(text).width + 22;
+    });
+    c.font = "16px " + DIN;
+    c.fillStyle = INK.soft;
+    if (x + c.measureText($("layer").textContent).width < w - 14) c.fillText($("layer").textContent, x, 29);
+    c.save();
+    c.translate(0, 44);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    const screen = ctx;
+    ctx = c;
+    try {
+      paint();
+    } finally {
+      ctx = screen;
+    }
+    // Painting starts with a cleared canvas, so the ground goes underneath afterwards.
+    c.globalCompositeOperation = "destination-over";
+    c.fillStyle = "#15191b";
+    c.fillRect(0, 0, w, h);
+    c.restore();
+    const long = $("scale").offsetWidth;
+    c.fillStyle = INK.text;
+    c.fillRect(14, h + 59, long, 2);
+    c.font = "14px " + DIN;
+    c.fillText($("scale").textContent, 14, h + 74 - 20);
+    if (w > 480) signature(c, w - 14, h + 64);
+  }));
+};
+// The shared picture names only the card's own player or members, nobody they met.
+function cardPicture(c) {
+  const W = 1200,
+    clipText = (text, room) => {
+      if (c.measureText(text).width <= room) return text;
+      while (text && c.measureText(text + "…").width > room) text = text.slice(0, -1);
+      return text + "…";
+    };
+  c.fillStyle = INK.ground;
+  c.fillRect(0, 0, W, 720);
+  c.fillStyle = sideColor(card.side);
+  c.fillRect(0, 0, 10, 720);
+  c.fillStyle = INK.text;
+  c.font = "600 42px " + DIN;
+  c.fillText(clipText(cardName(), 700), 44, 64);
+  c.fillStyle = INK.soft;
+  c.font = "20px " + DIN;
+  c.fillText(clipText(cardRole(), 1110), 44, 96);
+  c.textAlign = "right";
+  c.fillText(clipText($("layer").textContent, 380), W - 44, 60);
+  c.textAlign = "left";
+  const totals = cardTotals(),
+    wide = 1112 / totals.length;
+  totals.forEach(([value, label], i) => {
+    c.fillStyle = INK.text;
+    c.font = "600 54px " + DIN;
+    c.fillText(value, 44 + i * wide, 172);
+    c.fillStyle = INK.soft;
+    c.font = "18px " + DIN;
+    c.fillText(clipText(label, wide - 12), 44 + i * wide, 198);
+  });
+  c.save();
+  c.translate(44, 216);
+  drawStrip(c, 1112);
+  c.restore();
+  c.save();
+  c.translate(44, 340);
+  drawPlaces(c, 320);
+  c.restore();
+  // Returns where the next list can start.
+  const column = (x, title, rows, top = 358, step = 46) => {
+    if (!rows.length) return top;
+    c.fillStyle = INK.text;
+    c.font = "600 20px " + DIN;
+    c.fillText(title, x, top);
+    rows.forEach(([name, value, note], i) => {
+      const y = top + 32 + i * step;
+      c.fillStyle = INK.text;
+      c.font = "600 19px " + DIN;
+      c.textAlign = "right";
+      c.fillText(value, x + 360, y);
+      const room = 344 - c.measureText(value).width;
+      c.textAlign = "left";
+      c.font = "19px " + DIN;
+      c.fillText(clipText(name, room), x, y);
+      c.fillStyle = INK.soft;
+      c.font = "15px " + DIN;
+      if (note) c.fillText(clipText(note, 360), x, y + 18);
+    });
+    return top + 32 + rows.length * step + 14;
+  };
+  const weapons = card.weapons.map((w) => [weaponName(w.name), fmt(w.count), weaponNote(w)]);
+  if (cardKind === "squad") {
+    column(400, say("card.people"), card.members.slice(0, 6).map((m) => [personName(m.id), fmt(m.wounds),
+      [say("tally.kills", { n: m.kills }), say("tally.deaths", { n: m.deaths }), say("tally.revives", { n: m.revives })].join(", ")]));
+    column(796, say("card.weapons"), weapons.slice(0, 6));
+  } else {
+    column(400, say("card.weapons"), weapons.slice(0, 6));
+    const next = column(796, say("card.vehicles"), card.rides.slice(0, 4).map((r) => [role(r), minutes(r.ms)]), 358, 28);
+    column(796, say("card.built"), builtRows(), next, 28);
+  }
+  let x = 44;
+  c.font = "15px " + DIN;
+  for (const [name, text] of cardKey().slice(2)) {
+    const ink = INK[name];
+    if (x + 11 + c.measureText(text).width > 850) break;
+    c.fillStyle = ink;
+    c.fillRect(x, 681, 3, 15);
+    c.fillStyle = INK.soft;
+    c.fillText(text, x + 11, 694);
+    x += 11 + c.measureText(text).width + 24;
+  }
+  signature(c, W - 44, 694);
+}
+$("cardSave").onclick = async () => {
+  $("cardNote").textContent = "";
+  $("cardNote").textContent = say(await savePicture(fileStem() + (cardKind === "squad" ? "-squad" : "-player"), 1200, 720, 2, cardPicture));
+};
+addEventListener("resize", () => match && $("card").open && drawCard());
+
 // Rebuild every text of an open match. Time, camera, selection and filters stay.
 function relabel() {
   if (!match) return;
@@ -7889,6 +8754,7 @@ function relabel() {
   rosterTick = squadTick = -1;
   $("tracePath").trace = undefined;
   paint();
+  if ($("card").open) drawCard();
   for (const [id, top] of scroll) $(id).scrollTop = top;
 }
 const savedLanguage = {

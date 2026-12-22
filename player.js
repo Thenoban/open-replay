@@ -1,7 +1,8 @@
 "use strict";
 const $ = (id) => document.getElementById(id),
-  map = $("map"),
-  ctx = map.getContext("2d");
+  map = $("map");
+// A saved picture is painted into another canvas for a moment.
+let ctx = map.getContext("2d");
 const colors = ["#56caff", "#ff9769", "#95e382", "#f5d472"],
   eventMarks = { lost: ["#c58cf5", 24], dead: ["#f0524f", 19], down: ["#f2b63c", 14], up: ["#6fd392", 10], hit: ["#8b979c", 6] },
   icons = {
@@ -157,6 +158,8 @@ function start(data) {
   playerFilter = null;
   preparePeople();
   overview = summarize(match);
+  cards = null;
+  $("card").close();
   sortKey = "kills";
   allPlayers = false;
   hoverTime = null;
@@ -878,7 +881,7 @@ addEventListener("change", (e) => {
 window.onkeydown = (e) => {
   if (e.key === "Tab") mouseFocus = false;
   const { tagName, id } = e.target;
-  if (!match || $("guide").open || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
+  if (!match || $("guide").open || $("card").open || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space" && !mouseFocus && ["BUTTON", "SUMMARY"].includes(tagName)) return;
   if (id === "seek" && e.key.startsWith("Arrow")) e.preventDefault();
@@ -967,7 +970,7 @@ function classIcon(name) {
 }
 // The white icon in one colour, its dark outline stays. Null while it is not loaded.
 function picture(name, color) {
-  if (!name) return null;
+  if (!name || plain) return null;
   let source = sources.get(name);
   if (!source) {
     sources.set(name, (source = new Image()));
@@ -1040,10 +1043,12 @@ async function terrainLoad(url, optional) {
   }
   if (session !== match) return;
   terrain = im;
+  im.own = /^(blob|data):/.test(url);
   $("art").disabled = false;
   $("art").checked = true;
   $("density").checked = false;
   paint();
+  if ($("card").open) drawCard();
 }
 $("mapFile").onclick = () => $("picture").click();
 $("picture").onchange = async (e) => {
@@ -1065,7 +1070,7 @@ $("picture").onchange = async (e) => {
   }
 };
 function ground() {
-  const art = terrain && extent && $("art").checked;
+  const art = terrain && extent && $("art").checked && usable(terrain);
   if (art) {
     const [x, y, w, h] = extent;
     ctx.save();
@@ -1073,7 +1078,7 @@ function ground() {
     ctx.drawImage(terrain, X(x), Y(y), w * zoom, h * zoom);
     ctx.restore();
   }
-  if ($("density").checked && heat)
+  if (($("density").checked || (plain && $("art").checked && !art)) && heat)
     ctx.drawImage(
       heat.canvas,
       X(heat.left),
@@ -1561,6 +1566,9 @@ function squadCards() {
       const names = make("div");
       if (leader) names.append(person(leader, say(at(s.command) ? "unit.commander" : "unit.leader")));
       if (s.founder && s.founder !== leader) names.append(person(s.founder, say("squad.founder")));
+      const report = make("button", say("card.open"));
+      report.onclick = () => openCard("squad", s.id);
+      names.append(report);
       card.append(names);
       out.append(card);
     }
@@ -1637,6 +1645,7 @@ $("names").onchange = () => {
   playerTable();
   nameMachines();
   paint();
+  if ($("card").open) drawCard();
 };
 for (const key of ["art", "fire", "impacts", "tags", "loose", "reach", "marksLead", "marksTeam", "marksFoe"]) $(key).onchange = paint;
 $("wide").onclick = () => {
@@ -2071,6 +2080,7 @@ function unitControls(a) {
         },
       ]));
   } else if (p) {
+    action(say("card.open"), () => openCard("player", p.id));
     action(say("person.events"), () => byPlayer(p.id));
     const idx = p.lives.indexOf(a);
     note(say("person.life", { name: personName(p.id), i: idx + 1, total: p.lives.length }));
@@ -2908,7 +2918,7 @@ function playerTable() {
     open.style.setProperty("--dot", colors[match.sides.indexOf(p.side) % 4]);
     open.textContent = personName(p.id);
     open.title = say("player.show", { side: p.side });
-    open.onclick = () => byPlayer(p.id);
+    open.onclick = () => openCard("player", p.id);
     th.append(open);
     tr.append(th);
     for (const key of ["kills", "deaths", "wounds", "revives", "score"]) {
@@ -3017,6 +3027,439 @@ function overviewFrame() {
   momentRow = next;
 }
 
+// The match card of one player or squad. summary.js counts, this part draws it twice:
+// in the dialog and as a picture to share.
+const DIN = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif',
+  INK = { ground: "#1b1f22", panel: "#23282b", raised: "#2e3538", line: "#3a4246", text: "#f1f3f2", soft: "#b4bdbf", take: "#f2b63c", fall: "#f0524f", help: "#6fd392" };
+let cards, card, cardKind, cardSpots, cardTicks;
+const sideColor = (side) => (match.sides.includes(side) ? colors[match.sides.indexOf(side) % 4] : INK.soft),
+  minutes = (ms) => say("card.minutes", { n: Math.round(ms / 60000) }),
+  meters = (m) => fmt(Math.round(m)) + " m";
+function openCard(kind, id) {
+  cards ??= cardsOf(match, overview);
+  const next = cards[kind](id);
+  if (!next) return notice("card.none");
+  card = next;
+  cardKind = kind;
+  playing = false;
+  paint();
+  $("cardNote").textContent = "";
+  if (!$("card").open) $("card").showModal();
+  drawCard();
+  $("card").scrollTop = 0;
+}
+$("closeCard").onclick = () => $("card").close();
+$("card").onclick = (e) => {
+  // Only the backdrop: the dialog itself has no uncovered area of its own.
+  const box = $("card").getBoundingClientRect();
+  if (e.target === $("card") && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) $("card").close();
+};
+$("cardNames").onchange = () => $("names").click();
+$("cardEvents").onclick = () => {
+  $("card").close();
+  byPlayer(card.id);
+};
+const cardName = () => (cardKind === "squad" ? squadLabel(card.id) : personName(card.id));
+function cardRole() {
+  if (cardKind === "squad")
+    return [card.side, say("card.members", { n: card.members.length }), clock(card.from) + "–" + clock(card.to)].filter(Boolean).join(", ");
+  return [card.side, ...card.kits.slice(0, 3).map((k) => kitName(k.name) + " " + minutes(k.ms))].filter(Boolean).join(", ");
+}
+function cardTotals() {
+  const { totals: t } = card,
+    number = (n) => (n == null ? "–" : fmt(Math.round(n)));
+  return [
+    ["wounds", number(t.wounds)],
+    ["kills", number(t.kills)],
+    ["deaths", number(t.deaths)],
+    ["revives", number(t.revives)],
+    ...(cardKind === "squad" ? [] : [["score", number(t.score)]]),
+  ].map(([key, value]) => [value, say("col." + key), say("col." + key + "Title")])
+    .concat(cardKind === "squad" ? [] : [[String(Math.round(card.alive / 60000)), say("card.alive"), say("card.aliveTitle")]]);
+}
+const weaponNote = (w) =>
+  [say("card.killed", { n: w.killed }), w.range && say("card.farthest", { m: meters(w.range) })].filter(Boolean).join(", ");
+// People near a wreck that blows up are credited to whoever destroyed it.
+const weaponName = (name) => (!name ? say("card.noWeapon") : /knocked|destroyed/i.test(name) ? say("card.wreck") : role({ name }));
+const cardKey = () => [
+  ["life", say(cardKind === "squad" ? "card.stood" : "card.living")],
+  ["seat", say("card.seated")],
+  ["take", say("card.took")],
+  ["fall", say("card.fell")],
+  ["help", say("card.helped")],
+];
+// The match as one line: time alive, time in vehicles, what the player did above it and
+// what happened to them below it.
+function drawStrip(c, w) {
+  const x = (t) => (t / match.duration) * w,
+    color = sideColor(card.side),
+    ticks = [];
+  c.fillStyle = INK.line;
+  c.fillRect(0, 43, w, 2);
+  c.fillStyle = color;
+  for (const [from, to] of card.lives) {
+    c.globalAlpha = 0.45;
+    c.fillRect(x(from), 36, Math.max(1, x(to) - x(from) - 1), 16);
+  }
+  c.globalAlpha = 1;
+  for (const [from, to] of card.seated) c.fillRect(x(from), 36, Math.max(1, x(to) - x(from) - 1), 16);
+  const mark = (item, ink, top, height) => {
+    c.fillStyle = ink;
+    c.fillRect(Math.min(w - 2, x(item.ms)), top, 2, height);
+    ticks.push({ x: x(item.ms), item });
+  };
+  for (const r of card.revives) mark({ ...r, body: r.source }, INK.help, 24, 10);
+  for (const t of card.takes) mark({ ms: t.ms, body: t.source }, INK.take, t.killed ? 6 : 16, t.killed ? 28 : 18);
+  for (const t of card.taken) mark(t, INK.fall, 54, t.killed ? 26 : 14);
+  c.fillStyle = INK.soft;
+  c.font = "12px " + DIN;
+  const parts = w > 600 ? 8 : 4;
+  for (let i = 0; i <= parts; i++) {
+    c.textAlign = i === 0 ? "left" : i === parts ? "right" : "center";
+    c.fillText(clock((match.duration * i) / parts), (w * i) / parts, 98);
+  }
+  c.textAlign = "left";
+  return ticks;
+}
+// Where it happened: enemies put down with a line from the shooter, and own falls.
+function drawPlaces(c, size) {
+  const points = [...card.takes.flatMap((t) => [t.at, t.from]), ...card.taken.map((t) => t.at)].filter(Boolean),
+    spots = [];
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, size, size);
+  c.clip();
+  c.fillStyle = "#15191b";
+  c.fillRect(0, 0, size, size);
+  let box = extent ? [extent[0], extent[1], extent[0] + extent[2], extent[1] + extent[3]] : heat ? [heat.left, heat.top, heat.left + heat.side, heat.top + heat.side] : [-1e5, -1e5, 1e5, 1e5];
+  if (points.length) box = [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))];
+  const span = Math.max(40000, (box[2] - box[0]) * 1.2, (box[3] - box[1]) * 1.2),
+    left = (box[0] + box[2] - span) / 2,
+    top = (box[1] + box[3] - span) / 2,
+    k = size / span,
+    at2 = ([x, y]) => [(x - left) * k, (y - top) * k];
+  if (terrain && extent && usable(terrain)) {
+    c.globalAlpha = 0.6;
+    c.drawImage(terrain, ...at2(extent), extent[2] * k, extent[3] * k);
+    c.globalAlpha = 1;
+  } else if (heat) c.drawImage(heat.canvas, ...at2([heat.left, heat.top]), heat.side * k, heat.side * k);
+  const dot = (t, color, fall) => {
+    if (!t.at) return;
+    const [x, y] = at2(t.at);
+    c.lineWidth = 1.5;
+    if (t.from && !fall) {
+      c.strokeStyle = color;
+      c.globalAlpha = 0.6;
+      c.beginPath();
+      c.moveTo(...at2(t.from));
+      c.lineTo(x, y);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    c.strokeStyle = INK.ground;
+    c.fillStyle = color;
+    if (fall) {
+      for (const [ink, wide] of [[INK.ground, 5], [color, 2.5]]) {
+        c.strokeStyle = ink;
+        c.lineWidth = wide;
+        c.beginPath();
+        c.moveTo(x - 4.5, y - 4.5);
+        c.lineTo(x + 4.5, y + 4.5);
+        c.moveTo(x + 4.5, y - 4.5);
+        c.lineTo(x - 4.5, y + 4.5);
+        c.stroke();
+      }
+    } else {
+      c.beginPath();
+      c.arc(x, y, 5, 0, 7);
+      c.fill();
+      c.stroke();
+    }
+    spots.push({ x, y, item: { ms: t.ms, body: fall ? t.body : t.source } });
+  };
+  for (const t of card.takes) dot(t, INK.take);
+  for (const t of card.taken) dot(t, INK.fall, true);
+  const step = [5000, 10000, 20000, 50000, 100000, 200000].filter((v) => v * k < size / 2.5).at(-1) || 5000;
+  c.fillStyle = "#1b1f22cc";
+  c.fillRect(8, size - 30, step * k + 12, 22);
+  c.fillStyle = INK.text;
+  c.fillRect(14, size - 13, step * k, 2);
+  c.font = "12px " + DIN;
+  c.fillText(step / 100 + " m", 14, size - 17);
+  c.restore();
+  return spots;
+}
+function builtRows() {
+  const built = (marker) => card.built.find((b) => b.marker === marker)?.count || 0,
+    others = card.built.reduce((n, b) => n + (["FOB", "HAB", "RP"].includes(b.marker) ? 0 : b.count), 0);
+  return [["FOB", built("FOB")], ["HAB", built("HAB")], [say("card.rally"), built("RP")], [say("card.others"), others], [say("card.dug"), card.dug?.length || 0]]
+    .filter(([, n]) => n)
+    .map(([name, n]) => [name, fmt(n)]);
+}
+function sharp(canvas, w, h) {
+  const d = devicePixelRatio || 1;
+  canvas.width = w * d;
+  canvas.height = h * d;
+  const c = canvas.getContext("2d");
+  c.scale(d, d);
+  return c;
+}
+function drawCard() {
+  $("cardNames").checked = $("names").checked;
+  $("cardEvents").hidden = cardKind === "squad";
+  $("card").style.setProperty("--dot", sideColor(card.side));
+  $("cardName").textContent = cardName();
+  $("cardRole").textContent = cardRole();
+  $("cardTotals").replaceChildren(...cardTotals().map(([value, label, tip]) => {
+    const box = make("div");
+    box.title = tip;
+    box.append(make("b", value), make("span", label));
+    return box;
+  }));
+  $("cardKey").replaceChildren(...cardKey().map(([name, text]) => make("span", text, name)));
+  const strip = $("cardStrip"),
+    place = $("cardMap");
+  cardTicks = drawStrip(sharp(strip, strip.clientWidth, 104), strip.clientWidth);
+  cardSpots = drawPlaces(sharp(place, place.clientWidth, place.clientWidth), place.clientWidth);
+  const lists = [],
+    section = (title, rows, className) => {
+      if (!rows.length) return;
+      const box = make("section", null, className);
+      box.append(make("h3", title), ...rows);
+      lists.push(box);
+    },
+    row = (name, value, note, action) => {
+      const el = make(action ? "button" : "div");
+      el.append(make("span", name), make("b", value));
+      if (note) el.append(make("small", note));
+      if (action) el.onclick = action;
+      return el;
+    },
+    person = ({ id, count }) => row(personName(id), fmt(count), null, () => openCard("player", id));
+  if (cardKind === "squad") {
+    section(say("card.people"), card.members.map((m) =>
+      row(personName(m.id), fmt(m.wounds), [
+        m.led > m.ms / 2 && say("unit.leader"),
+        m.id === card.founder && say("card.founder"),
+        say("tally.kills", { n: m.kills }), say("tally.deaths", { n: m.deaths }), say("tally.revives", { n: m.revives }), minutes(m.ms),
+      ].filter(Boolean).join(", "), () => openCard("player", m.id))), "wide");
+  }
+  const best = card.weapons[0]?.count || 1;
+  section(say("card.weapons"), card.weapons.slice(0, 7).map((w) => {
+    const el = row(weaponName(w.name), fmt(w.count), weaponNote(w));
+    el.style.setProperty("--part", (100 * w.count) / best + "%");
+    el.className = "share";
+    return el;
+  }));
+  if (card.missing) lists.at(-1)?.append(make("p", say("card.missing", { n: card.missing })));
+  section(say("card.victims"), card.victims.slice(0, 5).map(person));
+  section(say("card.killers"), card.killers.slice(0, 5).map(person));
+  section(say("card.vehicles"), card.rides.slice(0, 5).map((r) => row(role(r), minutes(r.ms))));
+  if (cardKind === "player") {
+    section(say("squads.title"), card.squads.filter((s) => match.squads[s.id]).map((s) =>
+      row(squadLabel(s.id), clock(s.from) + "–" + clock(s.to), null, () => openCard("squad", s.id))));
+  }
+  section(say("card.built"), builtRows().map(([name, n]) => row(name, n)));
+  if (!lists.length) lists.push(make("p", say("card.empty")));
+  $("cardLists").replaceChildren(...lists);
+}
+// Three seconds before the moment, following the soldier it is about.
+function showInstant({ ms, body }) {
+  $("card").close();
+  focusEvent = null;
+  selectedContact = null;
+  time = Math.max(0, ms - 3000);
+  playing = true;
+  last = performance.now();
+  paint();
+  if (tracks.has(body)) focusUnit(tracks.get(body));
+}
+const nearest = (list, reach) => list.filter((s) => s.away <= reach).sort((a, b) => a.away - b.away)[0];
+$("cardStrip").onclick = (e) => {
+  const hit = nearest(cardTicks.map((s) => ({ ...s, away: Math.abs(s.x - e.offsetX) })), 6);
+  const ms = (e.offsetX / $("cardStrip").clientWidth) * match.duration;
+  showInstant(hit?.item || { ms: ms + 3000, body: match.tracks.find((a) => cardKind === "player" && a.owner && cards.person(a.owner) === card.id && a.enter <= ms && ms <= a.end)?.id });
+};
+$("cardMap").onclick = (e) => {
+  const hit = nearest(cardSpots.map((s) => ({ ...s, away: Math.hypot(s.x - e.offsetX, s.y - e.offsetY) })), 12);
+  if (hit) showInstant(hit.item);
+};
+
+// Pictures. A page opened from disk may show the game's images but not save them. The
+// picture is then painted again without them.
+let plain = false;
+const usable = (image) => !plain || image.own;
+async function savePicture(name, width, height, scale, draw) {
+  for (plain of [false, true]) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const c = canvas.getContext("2d"),
+      bare = plain;
+    c.scale(scale, scale);
+    try {
+      draw(c);
+      const ready = new Promise((done) => canvas.toBlob(done, "image/png"));
+      plain = false;
+      const blob = await ready;
+      if (!blob) return "error.picture";
+      const link = make("a"),
+        url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = name + ".png";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return bare ? "saved.bare" : $("names").checked ? "saved.names" : "saved.done";
+    } catch (e) {
+      plain = false;
+      if (bare || e.name !== "SecurityError") return "error.picture";
+    }
+  }
+}
+const fileStem = () => "open-replay-" + match.layer.replace(/[^\w-]+/g, "-").toLowerCase();
+function signature(c, w, y) {
+  c.font = "16px " + DIN;
+  c.fillStyle = INK.soft;
+  c.textAlign = "right";
+  c.fillText("Open Replay, thenoban.github.io/open-replay", w, y);
+  c.textAlign = "left";
+}
+$("saveMap").onclick = async () => {
+  const w = width,
+    h = height;
+  notice(await savePicture(fileStem() + "-" + clock(time).replace(":", "-"), w, h + 76, Math.max(2, devicePixelRatio || 1), (c) => {
+    c.fillStyle = INK.panel;
+    c.fillRect(0, 0, w, h + 76);
+    c.fillStyle = INK.text;
+    c.font = "600 20px " + DIN;
+    c.fillText(clock(time), 14, 29);
+    let x = 14 + c.measureText(clock(time)).width + 22;
+    match.sides.forEach((side, i) => {
+      const text = side + "  " + (at(overview.tickets[side]) ?? "–");
+      c.fillStyle = colors[i % 4];
+      c.fillRect(x, 15, 5, 17);
+      c.fillStyle = INK.text;
+      c.fillText(text, x + 12, 29);
+      x += 12 + c.measureText(text).width + 22;
+    });
+    c.font = "16px " + DIN;
+    c.fillStyle = INK.soft;
+    if (x + c.measureText($("layer").textContent).width < w - 14) c.fillText($("layer").textContent, x, 29);
+    c.save();
+    c.translate(0, 44);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    const screen = ctx;
+    ctx = c;
+    try {
+      paint();
+    } finally {
+      ctx = screen;
+    }
+    // Painting starts with a cleared canvas, so the ground goes underneath afterwards.
+    c.globalCompositeOperation = "destination-over";
+    c.fillStyle = "#15191b";
+    c.fillRect(0, 0, w, h);
+    c.restore();
+    const long = $("scale").offsetWidth;
+    c.fillStyle = INK.text;
+    c.fillRect(14, h + 59, long, 2);
+    c.font = "14px " + DIN;
+    c.fillText($("scale").textContent, 14, h + 74 - 20);
+    if (w > 480) signature(c, w - 14, h + 64);
+  }));
+};
+// The shared picture names only the card's own player or members, nobody they met.
+function cardPicture(c) {
+  const W = 1200,
+    clipText = (text, room) => {
+      if (c.measureText(text).width <= room) return text;
+      while (text && c.measureText(text + "…").width > room) text = text.slice(0, -1);
+      return text + "…";
+    };
+  c.fillStyle = INK.ground;
+  c.fillRect(0, 0, W, 720);
+  c.fillStyle = sideColor(card.side);
+  c.fillRect(0, 0, 10, 720);
+  c.fillStyle = INK.text;
+  c.font = "600 42px " + DIN;
+  c.fillText(clipText(cardName(), 700), 44, 64);
+  c.fillStyle = INK.soft;
+  c.font = "20px " + DIN;
+  c.fillText(clipText(cardRole(), 1110), 44, 96);
+  c.textAlign = "right";
+  c.fillText(clipText($("layer").textContent, 380), W - 44, 60);
+  c.textAlign = "left";
+  const totals = cardTotals(),
+    wide = 1112 / totals.length;
+  totals.forEach(([value, label], i) => {
+    c.fillStyle = INK.text;
+    c.font = "600 54px " + DIN;
+    c.fillText(value, 44 + i * wide, 172);
+    c.fillStyle = INK.soft;
+    c.font = "18px " + DIN;
+    c.fillText(clipText(label, wide - 12), 44 + i * wide, 198);
+  });
+  c.save();
+  c.translate(44, 216);
+  drawStrip(c, 1112);
+  c.restore();
+  c.save();
+  c.translate(44, 340);
+  drawPlaces(c, 320);
+  c.restore();
+  // Returns where the next list can start.
+  const column = (x, title, rows, top = 358, step = 46) => {
+    if (!rows.length) return top;
+    c.fillStyle = INK.text;
+    c.font = "600 20px " + DIN;
+    c.fillText(title, x, top);
+    rows.forEach(([name, value, note], i) => {
+      const y = top + 32 + i * step;
+      c.fillStyle = INK.text;
+      c.font = "600 19px " + DIN;
+      c.textAlign = "right";
+      c.fillText(value, x + 360, y);
+      const room = 344 - c.measureText(value).width;
+      c.textAlign = "left";
+      c.font = "19px " + DIN;
+      c.fillText(clipText(name, room), x, y);
+      c.fillStyle = INK.soft;
+      c.font = "15px " + DIN;
+      if (note) c.fillText(clipText(note, 360), x, y + 18);
+    });
+    return top + 32 + rows.length * step + 14;
+  };
+  const weapons = card.weapons.map((w) => [weaponName(w.name), fmt(w.count), weaponNote(w)]);
+  if (cardKind === "squad") {
+    column(400, say("card.people"), card.members.slice(0, 6).map((m) => [personName(m.id), fmt(m.wounds),
+      [say("tally.kills", { n: m.kills }), say("tally.deaths", { n: m.deaths }), say("tally.revives", { n: m.revives })].join(", ")]));
+    column(796, say("card.weapons"), weapons.slice(0, 6));
+  } else {
+    column(400, say("card.weapons"), weapons.slice(0, 6));
+    const next = column(796, say("card.vehicles"), card.rides.slice(0, 4).map((r) => [role(r), minutes(r.ms)]), 358, 28);
+    column(796, say("card.built"), builtRows(), next, 28);
+  }
+  let x = 44;
+  c.font = "15px " + DIN;
+  for (const [name, text] of cardKey().slice(2)) {
+    const ink = INK[name];
+    if (x + 11 + c.measureText(text).width > 850) break;
+    c.fillStyle = ink;
+    c.fillRect(x, 681, 3, 15);
+    c.fillStyle = INK.soft;
+    c.fillText(text, x + 11, 694);
+    x += 11 + c.measureText(text).width + 24;
+  }
+  signature(c, W - 44, 694);
+}
+$("cardSave").onclick = async () => {
+  $("cardNote").textContent = "";
+  $("cardNote").textContent = say(await savePicture(fileStem() + (cardKind === "squad" ? "-squad" : "-player"), 1200, 720, 2, cardPicture));
+};
+addEventListener("resize", () => match && $("card").open && drawCard());
+
 // Rebuild every text of an open match. Time, camera, selection and filters stay.
 function relabel() {
   if (!match) return;
@@ -3036,6 +3479,7 @@ function relabel() {
   rosterTick = squadTick = -1;
   $("tracePath").trace = undefined;
   paint();
+  if ($("card").open) drawCard();
   for (const [id, top] of scroll) $(id).scrollTop = top;
 }
 const savedLanguage = {

@@ -4,6 +4,91 @@ const { chromium } = require("playwright-core"),
   { pathToFileURL } = require("node:url"),
   // Game pictures are optional files next to the page.
   assets = require("node:fs").existsSync(path.join(path.dirname(process.argv[2]), "assets"));
+// The match card, opened from the first row of the scoreboard.
+async function cardTest(page, errors) {
+  assert(await page.locator("#card").isVisible());
+  const saved = async (button) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.locator(button).click()]);
+    const bytes = require("node:fs").readFileSync(await file.path());
+    assert.equal(bytes.toString("latin1", 1, 4), "PNG");
+    return { name: file.suggestedFilename(), width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), size: bytes.length };
+  };
+  const first = await page.evaluate(() => [...overview.players].sort((a, b) => (b[sortKey] ?? -1) - (a[sortKey] ?? -1) || (b.score ?? -1) - (a.score ?? -1))[0]);
+  const numbers = (await page.locator("#cardTotals b").allTextContents()).map((v) => Number(v.replace(/\D/g, "")));
+  assert.deepEqual(numbers.slice(0, 5), [first.wounds, first.kills, first.deaths, first.revives, Math.round(first.score)]);
+  assert.equal(await page.evaluate(() => playing), false);
+  // A picture from disk has no game images and says so, and its name holds no player.
+  const one = await saved("#cardSave");
+  assert.deepEqual([one.width, one.height], [2400, 1440]);
+  assert(one.size > 30000 && /^open-replay-[\w-]+-player\.png$/.test(one.name), one.name);
+  assert.match(await page.locator("#cardNote").textContent(), /indirildi/);
+  assert.equal(await page.evaluate(() => plain), false);
+  // With names on, the card shows them, and the picture names nobody but its own player.
+  await page.locator("#cardNames").click();
+  const named = await page.evaluate(() => {
+    const drawn = [], real = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { drawn.push(String(text)); return real.call(this, text, ...rest); };
+    cardPicture(document.createElement("canvas").getContext("2d"));
+    CanvasRenderingContext2D.prototype.fillText = real;
+    const met = [...card.victims, ...card.killers].map((p) => match.players[p.id]?.alias).filter((n) => n?.length > 3);
+    return { on: $("names").checked, title: $("cardName").textContent === match.players[card.id].alias,
+      listed: met.some((n) => $("cardLists").textContent.includes(n)), leaked: met.filter((n) => drawn.some((t) => t.includes(n))).length, met: met.length };
+  });
+  assert.deepEqual([named.on, named.title, named.listed || !named.met, named.leaked], [true, true, true, 0]);
+  await page.locator("#cardNames").click();
+  assert.equal(await page.evaluate(() => $("names").checked || $("cardName").textContent === match.players[card.id].alias), false);
+  // From the player to a squad, and from there to a member.
+  const squad = await page.evaluate(() => overview.players.map((p) => cards.player(p.id)).sort((a, b) => b.taken.length - a.taken.length).find((c) => c.squads.length && c.takes.length));
+  await page.evaluate((id) => openCard("player", id), squad.id);
+  await page.locator("#cardLists button", { hasText: "–" }).first().click();
+  assert.equal(await page.evaluate(() => cardKind), "squad");
+  assert.equal(await page.locator("#cardLists .wide button").count(), await page.evaluate(() => card.members.length));
+  assert((await saved("#cardSave")).name.endsWith("-squad.png"));
+  await page.locator("#cardLists .wide button").first().click();
+  assert.equal(await page.evaluate(() => cardKind), "player");
+  // Every language fits, on the desktop and on two phones, and shows no key or broken value.
+  await page.evaluate((id) => openCard("player", id), squad.id);
+  for (const [w, h] of [[390, 760], [360, 760], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const kind of ["squad", "player"]) {
+      await page.evaluate(([kind, id, group]) => openCard(kind, kind === "squad" ? group : id), [kind, squad.id, squad.squads[0].id]);
+      for (const code of ["en", "de", "ru", "tr"]) {
+        const seen = await page.evaluate((code) => {
+          useLanguage(code);
+          const box = $("card");
+          return [box.scrollWidth <= box.clientWidth, document.documentElement.scrollWidth <= innerWidth,
+            /\b(card|col|kit|tally|saved|unit)\.[a-z]|undefined|NaN|\{\w+\}/i.test(box.textContent)];
+        }, code);
+        assert.deepEqual(seen, [true, true, false], [w, kind, code].join(" "));
+      }
+    }
+  }
+  // A mark on the line leads to its moment and its soldier.
+  const spot = await page.evaluate(() => {
+    const t = cardTicks.find((s) => s.item.body === card.takes[0].source && s.item.ms === card.takes[0].ms);
+    return { x: t.x, ms: t.item.ms, body: t.item.body };
+  });
+  await page.locator("#cardStrip").click({ position: { x: spot.x, y: 20 } });
+  const now = await page.evaluate(() => { playing = false; paint(); return { open: $("card").open, time, owner: selected?.owner, card: card.id }; });
+  assert.equal(now.open, false);
+  assert(Math.abs(now.time - (spot.ms - 3000)) < 60000 && now.time >= spot.ms - 3000 - 15000, JSON.stringify([spot, now]));
+  assert.equal(await page.evaluate((id) => cards.person(id), now.owner), now.card);
+  // The map as a picture, in both ways the page can be opened.
+  const map = await saved("#saveMap");
+  assert(map.size > 30000 && /-\d\d-\d\d\.png$/.test(map.name), map.name);
+  assert.equal(await page.evaluate(() => ctx === $("map").getContext("2d")), true);
+  assert(await page.locator("#notice").isVisible());
+  // Escape closes the card, and playback keys do not reach the player behind it.
+  await page.evaluate((id) => openCard("player", id), squad.id);
+  await page.locator("#closeCard").focus();
+  const still = await page.evaluate(() => time);
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => time), still);
+  await page.keyboard.press("Escape");
+  assert(await page.locator("#card").isHidden());
+  await page.evaluate((id) => openCard("player", id), first.id);
+  assert.deepEqual(errors, []);
+}
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -261,6 +346,9 @@ const { chromium } = require("playwright-core"),
       await page.locator("#unitsTab").click();
       await page.locator("#boardMode").click();
       await page.locator("#players tbody button").first().click();
+      await cardTest(page, errors);
+      await page.locator("#cardEvents").click();
+      assert(await page.locator("#card").isHidden());
       assert(await page.locator("#resetPlayer").isVisible());
       await page.locator("#resetPlayer").click();
       await page.locator("#filter").selectOption("down");

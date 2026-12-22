@@ -171,6 +171,25 @@ function habOpened(hab, radio) {
     .sort((a, b) => a - b)
     .find((t) => habState(hab, radio, t) === "open");
 }
+// A soldier bound to several player states has no owner.
+function ownerOf(a) {
+  if (!a?.bindings) return a?.owner;
+  const ids = new Set(a.bindings.filter((v, i) => i % 2 && v));
+  return ids.size === 1 ? [...ids][0] : undefined;
+}
+// Last sample at or before t. Stale samples are not used as a location.
+function placeOf(a, t, maxAge = 2000) {
+  const p = a?.points;
+  if (!p?.length || p[0] > t) return null;
+  let lo = 0,
+    hi = p.length / 6;
+  while (lo + 1 < hi) {
+    const k = (lo + hi) >> 1;
+    if (p[6 * k] <= t) lo = k;
+    else hi = k;
+  }
+  return t - p[6 * lo] <= maxAge ? [p[6 * lo + 1], p[6 * lo + 2]] : null;
+}
 // Match summary built only from decoded records. Times in ms, positions in cm.
 function summarize(match) {
   const RADIUS = 15000, // cm around the seed wound
@@ -180,12 +199,6 @@ function summarize(match) {
   const tracks = new Map(match.tracks.map((a) => [a.id, a]));
   const bySide = () => Object.fromEntries(match.sides.map((s) => [s, 0]));
 
-  // Same rule as the viewer: a soldier bound to several player states has no owner.
-  function owner(a) {
-    if (!a?.bindings) return a?.owner;
-    const ids = new Set(a.bindings.filter((v, i) => i % 2 && v));
-    return ids.size === 1 ? [...ids][0] : undefined;
-  }
   // The game's own scoreboard. A state that was continued after a reconnect shows
   // nothing, because its counters live on in the newer state. Counters the game did
   // not carry over are added there.
@@ -204,10 +217,12 @@ function summarize(match) {
       deaths: pick("deaths"),
       wounds: pick("wounds"),
       revives: pick("revives"),
+      vehicles: pick("vehicles"),
+      teamkills: pick("teamkills"),
       score: last ? p?.score?.at(-1) || 0 : null,
     };
   }
-  const owners = new Map(match.tracks.map((a) => [a.id, owner(a)]));
+  const owners = new Map(match.tracks.map((a) => [a.id, ownerOf(a)]));
   const rows = new Map(),
     unowned = { wounded: 0, downs: 0, hits: 0 };
   for (const a of match.tracks) {
@@ -230,20 +245,6 @@ function summarize(match) {
     return a.side === b.side ? "friendly" : "enemy";
   }
 
-  // Last sample at or before t. Stale samples are not used as a location.
-  function where(a, t, maxAge = 2000) {
-    const p = a?.points;
-    if (!p?.length || p[0] > t) return null;
-    let lo = 0,
-      hi = p.length / 6;
-    while (lo + 1 < hi) {
-      const k = (lo + hi) >> 1;
-      if (p[6 * k] <= t) lo = k;
-      else hi = k;
-    }
-    return t - p[6 * lo] <= maxAge ? [p[6 * lo + 1], p[6 * lo + 2]] : null;
-  }
-
   const rides = new Map();
   for (const r of match.rides || []) {
     if (!rides.has(r.soldier)) rides.set(r.soldier, []);
@@ -258,7 +259,7 @@ function summarize(match) {
     if (type === "lost") {
       lost++;
       // A parked vehicle may stay silent for long, its last position still holds.
-      const xy = where(tracks.get(id), ms, Infinity);
+      const xy = placeOf(tracks.get(id), ms, Infinity);
       if (xy) losses.push({ ms, x: xy[0], y: xy[1] });
     }
     if (type === "hit" && relation(id, d?.source) === "enemy") credit(d.source, "hits");
@@ -272,7 +273,7 @@ function summarize(match) {
     if (side) downs[side]++;
     // A seated soldier stops sending positions, so use the vehicle instead.
     const ride = rides.get(id)?.find((r) => r.start <= ms && ms <= r.end);
-    const xy = where(tracks.get(id), ms) || where(tracks.get(ride?.vehicle), ms);
+    const xy = placeOf(tracks.get(id), ms) || placeOf(tracks.get(ride?.vehicle), ms);
     if (xy) placed.push({ ms, side, x: xy[0], y: xy[1] });
   }
   placed.sort((a, b) => a.ms - b.ms);
@@ -383,4 +384,214 @@ function summarize(match) {
     ),
   };
 }
-if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt, vehicleBlows });
+// The whole match of one player or one squad. Totals are the game's own counters. The lists
+// come from events, so they are shorter where the recording does not name who did it.
+function cardsOf(match, overview) {
+  const tracks = new Map(match.tracks.map((a) => [a.id, a])),
+    newer = new Map();
+  for (const [id, p] of Object.entries(match.players)) if (p.restored) newer.set(p.restored, +id);
+  // A reconnect makes a new player state. Both are one person, named by the newest.
+  const person = (id) => {
+    while (newer.has(id)) id = newer.get(id);
+    return id;
+  };
+  const states = new Map();
+  for (const id of Object.keys(match.players).map(Number))
+    states.set(person(id), [...(states.get(person(id)) || []), id]);
+  const owners = new Map(match.tracks.map((a) => [a.id, a.side && ownerOf(a)])),
+    whose = (track) => owners.get(track) && person(owners.get(track));
+  const rides = new Map();
+  for (const r of match.rides || [])
+    if (r.end > r.start && owners.get(r.soldier) === r.player) rides.set(r.soldier, [...(rides.get(r.soldier) || []), r]);
+  const rideAt = (track, t) => rides.get(track)?.find((r) => r.start <= t && t <= r.end),
+    // A seated soldier stops sending positions, so use the vehicle instead.
+    spot = (track, t) => placeOf(tracks.get(track), t) || placeOf(tracks.get(rideAt(track, t)?.vehicle), t, Infinity);
+
+  // One take is an enemy, a teammate or oneself put on the ground, or killed outright.
+  const order = { hit: 0, down: 1, up: 2, dead: 3 },
+    takes = [],
+    revives = [],
+    falls = new Map(),
+    open = new Map(),
+    hits = new Map();
+  for (const [ms, id, type, , d] of match.events.filter((e) => e[2] in order).sort((a, b) => a[0] - b[0] || order[a[2]] - order[b[2]])) {
+    const by = whose(d?.source);
+    if (type === "hit") {
+      if (d?.causer) hits.set(id, { ms, by, weapon: d.causer });
+      continue;
+    }
+    if (type === "up") {
+      revives.push({ ms, by, who: whose(id), body: id, source: d?.source });
+      open.delete(id);
+      continue;
+    }
+    let take = type === "dead" && open.get(id);
+    if (!take) {
+      const hit = hits.get(id),
+        to = spot(id, ms),
+        from = by && spot(d.source, ms),
+        a = tracks.get(id),
+        b = tracks.get(d?.source);
+      take = { ms, victim: whose(id), by, body: id, source: d?.source, at: to, from,
+        weapon: d?.causer ?? (type === "dead" && hit && hit.by === by && ms - hit.ms < 1000 ? hit.weapon : undefined),
+        kind: !a?.side || !b?.side ? "unknown" : a === b || (by && by === whose(id)) ? "self" : a.side === b.side ? "friendly" : "enemy",
+        range: to && from ? Math.hypot(to[0] - from[0], to[1] - from[1]) / 100 : undefined,
+        ride: by && rideAt(d.source, ms)?.role,
+        killed: false };
+      takes.push(take);
+      if (type === "down") open.set(id, take);
+    }
+    if (type === "dead") {
+      take.killed = true;
+      open.delete(id);
+      falls.set(id, ms);
+    }
+  }
+
+  const merge = (list) => {
+    const out = [];
+    for (const [from, to] of list.sort((a, b) => a[0] - b[0]))
+      if (out.length && from <= out.at(-1)[1]) out.at(-1)[1] = Math.max(out.at(-1)[1], to);
+      else out.push([from, to]);
+    return out;
+  };
+  const total = (list) => list.reduce((n, [from, to]) => n + to - from, 0);
+  const count = (list, key) => {
+    const found = new Map();
+    for (const item of list) if (item[key]) found.set(item[key], (found.get(item[key]) || 0) + 1);
+    return [...found].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count || a.id - b.id);
+  };
+  const clip = (list, [from, to]) => list.map(([a, b]) => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => a < b);
+  // Stretches of a [ms, value, ...] history until the state ends.
+  const stretches = (history, end) => {
+    const out = [];
+    for (let i = 0; i < (history?.length || 0); i += 2) {
+      const to = Math.min(history[i + 2] ?? Infinity, end, match.duration);
+      if (history[i + 1] && to > history[i])
+        if (out.at(-1)?.value === history[i + 1] && out.at(-1).to === history[i]) out.at(-1).to = to;
+        else out.push({ value: history[i + 1], from: history[i], to });
+    }
+    return out;
+  };
+  const bodies = (id) => match.tracks.filter((a) => a.side && whose(a.id) === id),
+    livesOf = (id) =>
+      merge(bodies(id).map((a) => {
+        const from = Math.min(a.bindings ? a.bindings[a.bindings.findIndex((v, i) => i % 2 && v) - 1] : a.points[0], ...(rides.get(a.id) || []).map((r) => r.start));
+        return [from, Math.max(from, Math.min(falls.get(a.id) ?? a.end ?? match.duration, match.duration))];
+      })),
+    ridesOf = (id) => bodies(id).flatMap((a) => (rides.get(a.id) || []).map((r) => ({ ...r, end: Math.min(r.end, match.duration) })));
+  // Time by vehicle type. Changing the seat does not make it a second ride.
+  function vehicles(list) {
+    const types = new Map();
+    for (const r of list) {
+      if (!types.has(r.role)) types.set(r.role, new Map());
+      const own = types.get(r.role);
+      own.set(r.vehicle, [...(own.get(r.vehicle) || []), [r.start, r.end]]);
+    }
+    return [...types].map(([name, own]) => ({ name, count: own.size, ms: total(merge([...own.values()].flat().map((x) => [...x]))) }))
+      .sort((a, b) => b.ms - a.ms);
+  }
+  // What both kinds of card show, from lists that already belong to their owner.
+  function common(did, got, gave, had, built, seats) {
+    const weapons = new Map();
+    for (const t of did) {
+      if (!weapons.has(t.weapon)) weapons.set(t.weapon, { name: t.weapon, count: 0, killed: 0, range: 0 });
+      const w = weapons.get(t.weapon);
+      w.count++;
+      w.killed += t.killed;
+      w.range = Math.max(w.range, t.range || 0);
+    }
+    return {
+      takes: did,
+      taken: got,
+      revives: gave,
+      revived: had,
+      // Unknown weapons close the list.
+      weapons: [...weapons.values()].sort((a, b) => !a.name - !b.name || b.count - a.count || b.killed - a.killed),
+      victims: count(did, "victim"),
+      killers: count(got.filter((t) => t.kind === "enemy"), "by"),
+      farthest: did.filter((t) => t.range).sort((a, b) => b.range - a.range)[0],
+      built: count(built.map((o) => ({ marker: o.marker })), "marker").map(({ id, count }) => ({ marker: id, count })),
+      rides: vehicles(seats),
+      seated: merge(seats.map((r) => [r.start, r.end])),
+    };
+  }
+  function player(any) {
+    const id = person(any),
+      rows = overview.players.filter((p) => person(p.id) === id),
+      row = rows.find((p) => p.id === id) || rows[0];
+    if (!row) return null;
+    const own = states.get(id) || [id],
+      did = takes.filter((t) => t.by === id && t.kind === "enemy"),
+      lives = livesOf(id),
+      card = common(did, takes.filter((t) => t.victim === id), revives.filter((r) => r.by === id), revives.filter((r) => r.who === id),
+        (match.objects || []).filter((o) => o.by && person(o.by) === id), ridesOf(id));
+    const kits = new Map();
+    for (const state of own)
+      for (const { value, from, to } of stretches(match.players[state]?.kit, match.players[state]?.end ?? Infinity))
+        kits.set(value, (kits.get(value) || 0) + total(clip(lives, [from, to])));
+    return Object.assign(card, {
+      id,
+      side: row.side,
+      totals: row,
+      missing: Math.max(0, (row.wounds || 0) - did.length),
+      lives,
+      alive: total(lives),
+      seatedMs: total(card.seated),
+      falls: bodies(id).map((a) => falls.get(a.id)).filter((t) => t != null).sort((a, b) => a - b),
+      kits: [...kits].map(([name, ms]) => ({ name, ms })).filter((k) => k.ms > 0).sort((a, b) => b.ms - a.ms),
+      squads: own.flatMap((state) => stretches(match.players[state]?.squad, match.players[state]?.end ?? Infinity)
+        .map(({ value, from, to }) => ({ id: value, from, to }))).sort((a, b) => a.from - b.from),
+      dug: overview.bases.filter((b) => b.lost && b.takedown?.dug.some((d) => d.sure && person(d.player) === id)).map((b) => b.radio.end),
+    });
+  }
+  const KEYS = ["kills", "wounds", "deaths", "revives"];
+  function squad(id) {
+    const info = match.squads?.[id];
+    if (!info) return null;
+    const stays = [];
+    for (const [state, p] of Object.entries(match.players))
+      for (const { value, from, to } of stretches(p.squad, p.end ?? Infinity))
+        if (value === id) stays.push({ state: +state, id: person(+state), from, to });
+    if (!stays.length) return null;
+    const members = new Map(),
+      inside = (who, t) => stays.some((s) => s.id === who && s.from <= t && t < s.to);
+    for (const { state, id: who, from, to } of stays) {
+      if (!members.has(who)) members.set(who, { id: who, ms: 0, led: 0, kills: 0, wounds: 0, deaths: 0, revives: 0 });
+      const m = members.get(who),
+        p = match.players[state],
+        end = valueAt(p.tally, to) || {};
+      // A restored state starts with the counters of the old connection.
+      let start = valueAt(p.tally, from);
+      if (p.restored && p.tally && from <= p.tally[0]) start = p.tally[1];
+      m.ms += to - from;
+      for (const key of KEYS) m[key] += Math.max(0, (end[key] || 0) - (start?.[key] || 0));
+      for (const lead of stretches(match.leaders?.[id], info.end ?? Infinity))
+        if (lead.value === state) m.led += Math.max(0, Math.min(to, lead.to) - Math.max(from, lead.from));
+    }
+    const list = [...members.values()].sort((a, b) => b.wounds - a.wounds || b.kills - a.kills || b.ms - a.ms || a.id - b.id),
+      from = Math.min(...stays.map((s) => s.from)),
+      to = Math.max(...stays.map((s) => s.to)),
+      seats = list.flatMap((m) => ridesOf(m.id)).flatMap((r) =>
+        stays.filter((s) => s.id === person(r.player)).flatMap((s) => clip([[r.start, r.end]], [s.from, s.to]).map(([start, end]) => ({ ...r, start, end })))),
+      side = overview.players.find((p) => members.has(person(p.id)))?.side;
+    return Object.assign(
+      common(takes.filter((t) => t.kind === "enemy" && inside(t.by, t.ms)), takes.filter((t) => inside(t.victim, t.ms)),
+        revives.filter((r) => inside(r.by, r.ms)), revives.filter((r) => inside(r.who, r.ms)),
+        (match.objects || []).filter((o) => o.by && inside(person(o.by), o.start)), seats),
+      {
+        id,
+        side,
+        members: list,
+        founder: info.founder && person(info.founder),
+        totals: Object.fromEntries(KEYS.map((key) => [key, list.reduce((n, m) => n + m[key], 0)])),
+        lives: merge(stays.map((s) => [s.from, s.to])),
+        from,
+        to,
+        falls: takes.filter((t) => t.killed && inside(t.victim, t.ms)).map((t) => t.ms),
+      },
+    );
+  }
+  return { person, player, squad };
+}
+if (typeof module !== "undefined") module.exports = Object.assign(summarize, { habState, habOpened, valueAt, vehicleBlows, cardsOf });

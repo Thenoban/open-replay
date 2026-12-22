@@ -125,6 +125,59 @@ const expected = {
   759873: [2, 349463, 28072, 27, 261, 13],
   1780376: [0, 640891, 120159, 46, 355, 26],
 };
+// The card of a player or squad: counters of the game, lists from the events.
+{
+  const body = (id, side, owner, x, start = 0) => ({ id, side, name: "S", bindings: [start, owner], start, end: 90000,
+    points: Float64Array.from({ length: 6 * (90 - start / 1000) }, (_, i) => i % 6 === 0 ? start + i / 6 * 1000 : i % 6 === 1 ? x : 0) });
+  const row = (kills, deaths, wounds, revives) => ({ kills, deaths, wounds, revives });
+  const match = { duration: 100000, sides: ["A", "B"], teams: { A: 1, B: 2 }, tickets: [], objectives: [],
+    tracks: [body(1, "A", 10, 0), body(2, "B", 20, 30000), body(3, "B", 30, 5000), body(4, "A", 11, 0, 50000), body(5, "A", 40, 100),
+      { id: 9, vehicle: true, name: "BP_Tank_C", points: Float64Array.from([0, 0, 0, 0, 0, 0]) }],
+    squads: { 7: { start: 0, end: 100000, founder: 10 }, 8: { start: 0, end: 100000 } }, leaders: { 7: [0, 10] },
+    rides: [{ soldier: 1, player: 10, vehicle: 9, role: "BP_Tank_C", start: 1000, end: 9000 },
+      { soldier: 1, player: 10, vehicle: 9, role: "BP_Tank_C", start: 9000, end: 11000 }],
+    objects: [{ id: 70, marker: "FOB", name: "R", by: 10, start: 3000, end: 100000 }],
+    players: {
+      10: { end: 45000, squad: [0, 7], kit: [0, "A_SL_01"], tally: [2000, row(0, 0, 1, 0), 3000, row(1, 0, 2, 1), 40000, row(1, 1, 2, 1)] },
+      // The same person after a reconnect, now in another squad.
+      11: { end: 100000, restored: 10, squad: [50000, 8], tally: [50000, row(1, 1, 2, 1), 60000, row(1, 1, 3, 1)], score: [60000, 80] },
+      20: { end: 100000 }, 30: { end: 100000 }, 40: { end: 100000, squad: [0, 7] } },
+    events: [
+      [2000, 2, "hit", 90, { source: 1, causer: "BP_Gun_C" }], [2000, 2, "down", undefined, { source: 1, causer: "BP_Gun_C" }],
+      [2500, 2, "dead", undefined, { source: 1, wounder: true }],
+      // Killed outright: no wound, the weapon is in the damage of the same moment.
+      [3000, 3, "hit", 200, { source: 1, causer: "BP_Shell_C" }], [3000, 3, "dead", undefined, { source: 1, tallied: true }],
+      [4000, 5, "down", undefined, { source: 2, causer: "BP_Foe_C" }], [5000, 5, "up", undefined, { source: 1, tallied: true }],
+      // A teammate is not a takedown.
+      [6000, 5, "down", undefined, { source: 1, causer: "BP_Gun_C" }],
+      [40000, 1, "down"], [40500, 1, "dead"],
+      [60000, 2, "down", undefined, { source: 4 }]] };
+  const cards = summarize.cardsOf(match, summarize(match));
+  assert.equal(cards.person(10), 11);
+  const me = cards.player(10);
+  assert.deepEqual([me.id, me.side, me.totals.kills, me.totals.wounds, me.totals.score], [11, "A", 1, 3, 80]);
+  assert.deepEqual(me.takes.map((t) => [t.ms, t.victim, t.weapon, t.killed, Math.round(t.range)]),
+    [[2000, 20, "BP_Gun_C", true, 300], [3000, 30, "BP_Shell_C", true, 50], [60000, 20, undefined, false, 300]]);
+  assert.equal(me.takes[0].ride, "BP_Tank_C");
+  assert.equal(me.missing, 0);
+  assert.deepEqual(me.weapons.map((w) => [w.name, w.count, w.killed]), [["BP_Gun_C", 1, 1], ["BP_Shell_C", 1, 1], [undefined, 1, 0]]);
+  assert.deepEqual(me.victims, [{ id: 20, count: 2 }, { id: 30, count: 1 }]);
+  assert.deepEqual([me.taken.length, me.taken[0].by, me.falls], [1, undefined, [40500]]);
+  assert.deepEqual([me.revives.map((r) => [r.ms, r.body]), me.revived], [[[5000, 5]], []]);
+  // Two seats of one vehicle are one stretch, and the time between two bodies does not count.
+  assert.deepEqual([me.rides, me.seated], [[{ name: "BP_Tank_C", ms: 10000, count: 1 }], [[1000, 11000]]]);
+  assert.deepEqual([me.lives, me.alive], [[[0, 40500], [50000, 90000]], 80500]);
+  assert.deepEqual(me.squads.map((s) => [s.id, s.from, s.to]), [[7, 0, 45000], [8, 50000, 100000]]);
+  assert.deepEqual(me.built, [{ marker: "FOB", count: 1 }]);
+  // The squad gets what its members did while they were in it.
+  const squad = cards.squad(7);
+  assert.deepEqual(squad.members.map((m) => [m.id, m.ms, m.wounds, m.kills, m.deaths, m.revives, m.led]),
+    [[11, 45000, 2, 1, 1, 1, 45000], [40, 100000, 0, 0, 0, 0, 0]]);
+  assert.deepEqual([squad.totals.wounds, squad.totals.kills, squad.takes.length, squad.taken.length, squad.side], [2, 1, 2, 3, "A"]);
+  assert.deepEqual(cards.squad(8).members.map((m) => [m.id, m.wounds, m.kills, m.deaths]), [[11, 1, 0, 0]]);
+  assert.equal(cards.player(999), null);
+  assert.equal(cards.squad(999), null);
+}
 for (const path of process.argv.slice(2)) {
   const data = fs.readFileSync(path),
     buf = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
@@ -233,6 +286,38 @@ for (const path of process.argv.slice(2)) {
   // A wound is joined only to damage carried by the same actor update.
   const downs = r.events.filter((e) => e[2] === "down");
   const sum = summarize(r);
+  // Every card agrees with the scoreboard, and its lists never name more than the game counted.
+  {
+    const cards = summarize.cardsOf(r, sum), seen = { wounds: 0, listed: 0, weapon: 0, over: 0 };
+    for (const p of sum.players) {
+      const card = cards.player(p.id);
+      assert.equal(card.id, cards.person(p.id));
+      if (p.kills == null) continue;
+      for (const key of ["kills", "deaths", "wounds", "revives", "score"]) assert.equal(card.totals[key], p[key]);
+      assert.equal(card.takes.length + card.missing, Math.max(p.wounds, card.takes.length));
+      seen.over += card.takes.length > p.wounds;
+      seen.wounds += p.wounds;
+      seen.listed += card.takes.length;
+      seen.weapon += card.takes.filter((t) => t.weapon).length;
+      assert.equal(card.weapons.reduce((n, w) => n + w.count, 0), card.takes.length);
+      assert(card.alive <= r.duration && card.seatedMs <= card.alive + 1000, p.id + " longer in vehicles than alive");
+      for (const list of [card.lives, card.seated])
+        list.forEach(([from, to], i) => assert(from <= to && to <= r.duration && (!i || from >= list[i - 1][1])));
+    }
+    if (process.env.SHOW_CARDS) console.log(JSON.stringify(seen));
+    assert.equal(seen.over, 0, "A card lists more than the game counted");
+    assert(seen.listed >= seen.wounds * 0.9 || seen.wounds < 20, JSON.stringify(seen));
+    // Counters split over the squads of a player never add up to more than the player has.
+    const parts = new Map();
+    for (const id of Object.keys(r.squads)) {
+      const squad = cards.squad(+id);
+      for (const m of squad?.members || []) {
+        assert(m.kills >= 0 && m.wounds >= 0 && m.deaths >= 0 && m.revives >= 0);
+        parts.set(m.id, (parts.get(m.id) || 0) + m.wounds);
+      }
+    }
+    for (const p of sum.players) if (p.wounds != null) assert((parts.get(p.id) || 0) <= p.wounds, p.id + " has more in squads");
+  }
   for (const [t, id, , n, d] of downs) {
     assert.equal(n, undefined);
     if (!d) continue;

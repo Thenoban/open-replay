@@ -261,3 +261,15 @@ Ekrana eklenmeyen bulgular:
 - `match.idleZones`: içinde asker durmuş ama el değiştirmemiş bayraklar. Sahipleri kayıtta yoktur, panelde böyle söylenir ve haritada çizilmez.
 - Asker izindeki `radio`: elini telsize götürme hareketi. Altı kayıtta 4699 kullanımın hepsi o anki manga lideriniydi. Ses ve kanal kayıtta yoktur.
 - `squads[].built` gösterilmez, hangi yapıları saydığı bilinmiyor.
+
+## Maç karnesi ve resimler
+
+Karneyi `summary.js` içindeki `cardsOf` hesaplar, `player.js` ekrana ve resme çizer.
+
+- **Üstteki sayılar** oyunun kendi sayaçlarıdır, skor tablosuyla aynıdır. **Listeler** olaylardan gelir. Yedi kayıtta oyunun saydığı yaralamaların %98-100'ünde kimin yaralandığı bulundu, hiçbir oyuncuda oyunun saydığından fazlası çıkmadı. Eksik kalan sayı karnede yazılır.
+- Yaralanmadan ölen rakip de oyunun yaralama sayacına girer. Silahı, aynı andaki hasar kaydından alınır. Silah yaralamaların %77-95'inde bilinir, kalanında "Silah kayıtta yok" yazar.
+- Mesafe, iki askerin o andaki konumundan yatay olarak hesaplanır. Hasar kaydındaki `origin` bunun için kullanılmaz: vurulan noktanın yanındadır, vuran askerden ortanca 29-60 m uzaktır.
+- Vuran oyuncu, rakibi ölmeden sunucudan çıkarsa oyun öldürmeyi saymaz (üç örnek). Olaylardan sayılan öldürme bu yüzden bir fazla olabilir, karnede oyunun sayısı yazar.
+- Yeniden bağlanan oyuncunun iki kaydı (`restored`) tek karnedir.
+- Manga karnesinde bir oyuncunun yalnız o mangadayken yaptıkları vardır. Oyunun sayaçlarının giriş ve çıkış anındaki farkı alınır.
+- Resimler tuvale çizilip PNG olarak indirilir. Diskten açılan sayfada tarayıcı oyunun görselleri çizilmiş tuvali kaydettirmez. O zaman resim görseller olmadan yeniden çizilir ve bu söylenir.
