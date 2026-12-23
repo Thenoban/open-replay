@@ -83,7 +83,8 @@ async function cardTest(page, errors) {
   const map = await saved("#saveMap");
   assert(map.size > 30000 && /-\d\d-\d\d\.png$/.test(map.name), map.name);
   assert.equal(await page.evaluate(() => ctx === $("map").getContext("2d")), true);
-  assert(await page.locator("#notice").isVisible());
+  // The notice hides after six seconds, which a busy computer can exceed here.
+  await page.waitForFunction(() => $("notice").dataset.i18n?.startsWith("saved.") && $("notice").textContent);
   // Escape closes the card, and playback keys do not reach the player behind it.
   await page.evaluate((id) => openCard("player", id), squad.id);
   await page.locator("#closeCard").focus();
@@ -94,6 +95,40 @@ async function cardTest(page, errors) {
   assert(await page.locator("#card").isHidden());
   await page.evaluate((id) => openCard("player", id), first.id);
   assert.deepEqual(errors, []);
+}
+// Save the match as a small file, open that file and find the same match in it.
+async function shareTest(page, file) {
+  const facts = () => page.evaluate(() => JSON.stringify([overview.final, overview.players.map((p) => [p.id, p.kills, p.wounds, p.deaths, p.score && Math.round(p.score)]),
+    overview.moments.length, overview.fights.map((f) => [f.start, f.count]), match.events.length, match.layer]));
+  const before = await facts();
+  assert(await page.evaluate(() => Object.values(match.players).some((p) => p.alias) && !$("names").disabled));
+  await page.locator("#shareOpen").click();
+  assert.equal(await page.locator("#shareNames").isChecked(), false);
+  // Closing the dialog stops the work.
+  await page.locator("#shareSave").click();
+  await page.locator("#share .close").click();
+  assert.equal(await page.evaluate(() => sharing), null);
+  await page.locator("#shareOpen").click();
+  const [made] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.locator("#shareSave").click()]);
+  assert.match(made.suggestedFilename(), /^open-replay-[\w-]+\.openreplay$/);
+  assert.match(await page.locator("#shareNote").textContent(), /oyuncu adı yok/);
+  assert(await page.locator("#shareProgress").isHidden());
+  const folder = require("node:fs").mkdtempSync(path.join(require("node:os").tmpdir(), "open-replay-")),
+    saved = path.join(folder, made.suggestedFilename());
+  try {
+    await made.saveAs(saved);
+    await page.locator("#share .close").click();
+    await file.setInputFiles(saved);
+    await page.waitForFunction(() => source?.name.endsWith(".openreplay") && !$("viewer").hidden, null, { timeout: 30000 });
+    assert.equal(await facts(), before);
+    assert.deepEqual(await page.evaluate(() => [$("names").disabled, $("cardNames").disabled, Object.values(match.players).some((p) => p.alias)]), [true, true, false]);
+  } finally {
+    require("node:fs").rmSync(folder, { recursive: true });
+  }
+  await page.locator("#shareOpen").click();
+  assert(await page.locator("#shareNames").isDisabled());
+  await page.locator("#share .close").click();
+  await page.evaluate(() => { playing = false; jump(match.duration / 2); });
 }
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -164,6 +199,17 @@ async function cardTest(page, errors) {
     await page.locator("#help").click();
     assert(await page.locator("#guide").isVisible());
     await page.locator("#closeHelp").click();
+    await page.locator("#recordOpen").click();
+    assert.match(await page.locator("#record").innerText(), /AllowPublicClientsToRecord=true/);
+    await page.locator("#record .close").click();
+    // The sample is a whole match without names, opened without any connection.
+    if (assets) {
+      await page.locator("#sample").click();
+      await page.locator("#viewer").waitFor({ timeout: 20000 });
+      assert.deepEqual(await page.evaluate(() => [$("names").disabled, Object.values(match.players).some((p) => p.alias), overview.players.length > 60, statusNow[0]]),
+        [true, false, true, undefined]);
+      await page.reload();
+    }
     await page.locator("#previewPlay").click();
     await page.waitForFunction(() => Number(document.querySelector("#previewSeek").value)>22.1);
     await page.locator("#previewPlay").click();
@@ -835,6 +881,7 @@ async function cardTest(page, errors) {
       await page.locator("#play").click();
       const old = await page.evaluate(() => time);
       await page.waitForFunction((t) => time > t + 100, old);
+      await shareTest(page, file);
       await page.setViewportSize({ width: 390, height: 760 });
       await page.locator("#layerToggle").click();
       assert(await page.locator("#mapFile").isVisible());

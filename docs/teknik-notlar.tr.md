@@ -273,3 +273,18 @@ Karneyi `summary.js` içindeki `cardsOf` hesaplar, `player.js` ekrana ve resme �
 - Yeniden bağlanan oyuncunun iki kaydı (`restored`) tek karnedir.
 - Manga karnesinde bir oyuncunun yalnız o mangadayken yaptıkları vardır. Oyunun sayaçlarının giriş ve çıkış anındaki farkı alınır.
 - Resimler tuvale çizilip PNG olarak indirilir. Diskten açılan sayfada tarayıcı oyunun görselleri çizilmiş tuvali kaydettirmez. O zaman resim görseller olmadan yeniden çizilir ve bu söylenir.
+
+## Küçük maç dosyası ve örnek maç
+
+`pack.js` çözülmüş maçı `.openreplay` dosyasına yazar ve geri okur. Dosya `OPENREPLAY1` satırıyla başlar, gerisi gzip'tir: önce JSON, sonra fark olarak yazılmış sayı sütunları.
+
+- **Seyreltme:** Kalan iki örnek arasındaki doğru üzerinde kalan konumlar atılır. Sınırlar x ve y için 25 cm, yükseklik için 50 cm, yön için 8 derece, araç eğimi için 5 derecedir. Yedi kayıtta en büyük yatay sapma 36 cm'nin altında kaldı. Dosya açılınca atılan yerlere en çok 250 ms arayla ara noktalar konur.
+- **Korunanlar:** 500 ms'yi aşan boşluklar aynen kalır. Olayların, bir de can kaybeden yapıların yakınındaki askerlerin o andaki örnekleri atılmaz. Bu sayede özet, FOB'u kimin söktüğü ve bütün karneler aynı çıkar, `check.cjs` bunu her kayıtta karşılaştırır.
+- **Yuvarlama:** Yalnız konumlar, doğrultular ve açılar yuvarlanır (0,01 cm ve 0,1 derece). Puan, can, bilet ve bayrak gibi bütün başka sayılar kayıttaki gibi kalır. Yuvarlanınca 441,4999 puan ekranda 1 fazla, çok yavaş ele geçirme de sıfır oluyordu.
+- **Atılan alan:** `look` (bakışın dikey açısı), hiçbir yerde gösterilmediği için.
+- **Adlar:** `players[].alias` dosyaya yazılmaz, istenirse yazılır. Sınama, kayıttaki adları açılmış dosyanın içinde arar.
+- **Boyut:** Beş büyük kayıtta 1,8-5,7 MB. En büyüğü 343 MB'tan 5,7 MB'a indi.
+- **Örnek maç** `assets/sample.js` içindedir: adsız Tallil dosyası, base64 olarak. Sayfanın bağlantı açması yasak olduğu için (`connect-src 'none'`) betik olarak yüklenir. Biçim değişirse örnek yeniden üretilmelidir, her yenileme depoya yaklaşık 6 MB ekler.
+- **Sürüm:** Okuyucu yalnız 1. sürümü tanır ve başkasına "daha yeni sürüm gerekir" der. Sürüm ilk kez artınca eski dosyalar da okunmalı ya da onlara ayrı bir mesaj yazılmalı.
+
+Kayıt alma rehberindeki ayarlar oyunun örnek `Server.cfg` dosyasındaki açıklamalardan ve sunucu sağlayıcılarının rehberlerinden alındı, bu projede ayrıca denenmedi. Oyuncunun kendi bilgisayarında alınmış yalnız üç kısa atış alanı kaydı okundu.

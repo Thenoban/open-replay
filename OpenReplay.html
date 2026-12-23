@@ -106,7 +106,8 @@ header {
 #teams span:nth-child(even) { flex-direction: row-reverse; border-radius: 0 6px 0 0; }
 #teams b { font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; min-width: 1.9em; text-align: center; }
 nav { grid-column: 4; justify-self: end; display: flex; align-items: center; gap: 6px; }
-body:has(#home:not([hidden])) :is(#layer, #teams, #open) { display: none; }
+body:has(#home:not([hidden])) :is(#layer, #teams, #open, #shareOpen) { display: none; }
+#shareOpen { display: flex; align-items: center; gap: 8px; }
 
 /* Home */
 #home { position: relative; min-height: calc(100dvh - 56px); display: grid; grid-template: 1fr auto auto / minmax(0, 5fr) minmax(0, 6fr); background: var(--ground); }
@@ -115,11 +116,14 @@ h1 { font: 600 clamp(34px, 3.7vw, 60px)/1.08 var(--din); margin: 0 0 18px; text-
 #drop p { font-size: 17px; color: var(--soft); max-width: 34em; margin: 0 0 28px; }
 #upload { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
 #select { display: flex; align-items: center; gap: 10px; padding: 13px 20px; font-size: 16px; }
-#select[hidden] + #dropHint, #status:empty { display: none; }
+#sample { padding: 13px 20px; font-size: 16px; }
+#select[hidden] ~ :is(#dropHint, #sample), #status:empty { display: none; }
 #dropHint, .secure { color: var(--soft); }
+#dropHint { width: 100%; }
 #status { width: 100%; font-size: 15px; }
 progress { flex: 1; max-width: 340px; accent-color: var(--text); }
 .secure { margin-top: 18px; }
+#recordOpen { margin: 6px 0 0 -12px; text-decoration: underline; text-underline-offset: 3px; }
 #showcase { grid-area: 1 / 2; position: relative; min-height: 380px; overflow: hidden; }
 #terrainPreview { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 57% 50%; }
 #demoStrip {
@@ -143,7 +147,14 @@ dialog { color: inherit; background: var(--panel); border: 1px solid var(--line)
 dialog::backdrop { background: #0d0f10b8; }
 dialog h2 { font: 600 24px var(--din); margin: 0 0 12px; }
 dialog p { margin: 12px 0; }
-#closeHelp { float: right; font-size: 22px; line-height: 1; padding: 6px 10px; }
+dialog h3 { font: 600 18px/1.3 var(--din); margin: 20px 0 8px; }
+dialog ol { margin: 0; padding-left: 20px; }
+dialog li { margin: 0 0 8px; }
+dialog .soft { color: var(--soft); }
+dialog .foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 14px; margin-top: 20px; }
+#shareNote { flex: 1 1 200px; }
+#shareNote:empty { display: none; }
+#closeHelp, dialog .close { float: right; font-size: 22px; line-height: 1; padding: 6px 10px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; margin: 18px 0; }
 dt { color: var(--soft); }
 dd { margin: 0; text-align: right; font-family: var(--din); }
@@ -419,8 +430,11 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   #keyMoments .zone, #keyMoments .second { display: none; }
 }
 @media (max-width: 520px) {
-  .brand span { display: none; }
-  #open, #help { padding: 7px 8px; }
+  .brand span, #shareOpen span { display: none; }
+  #open, #help, #shareOpen { padding: 7px 8px; }
+  nav { gap: 2px; }
+  nav button { white-space: nowrap; }
+  #language { width: 76px; }
   #controls { gap: 0; }
   #controls .quiet { padding: 9px 7px; }
   #play { width: 44px; }
@@ -446,6 +460,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
       <nav>
         <select id="language" data-i18n-label="ui.language" data-i18n-title="ui.language"></select>
         <button id="help" class="quiet" data-i18n="ui.guide"></button>
+        <button id="shareOpen" data-i18n-label="share.open" data-i18n-title="share.open"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 12V2M6 6l4-4 4 4M3 11v7h14v-7"/></svg><span data-i18n="share.open"></span></button>
         <button id="open" data-i18n="ui.open"></button>
       </nav>
     </header>
@@ -463,6 +478,38 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
         <dt data-i18n="guide.fit"></dt><dd>F</dd>
       </dl>
       <p data-i18n="guide.advanced"></p>
+    </dialog>
+    <dialog id="share" aria-labelledby="shareTitle">
+      <button class="quiet close" data-i18n-label="ui.close">×</button>
+      <h2 id="shareTitle" data-i18n="share.open"></h2>
+      <p data-i18n="share.what"></p>
+      <p class="soft" data-i18n="share.same"></p>
+      <label><input type="checkbox" id="shareNames" /> <span data-i18n="share.names"></span></label>
+      <div class="foot">
+        <progress hidden id="shareProgress" max="1"></progress>
+        <span id="shareNote" role="status"></span>
+        <button id="shareSave" class="primary" data-i18n="share.save"></button>
+      </div>
+    </dialog>
+    <dialog id="record" aria-labelledby="recordTitle">
+      <button class="quiet close" data-i18n-label="ui.close">×</button>
+      <h2 id="recordTitle" data-i18n="record.title"></h2>
+      <h3 data-i18n="record.player"></h3>
+      <ol>
+        <li><span data-i18n="record.setting"></span> <code>Enable auto record multiplayer games</code></li>
+        <li data-i18n="record.allowed"></li>
+        <li><span data-i18n="record.folder"></span> <code>%LOCALAPPDATA%\SquadGame\Saved\Demos</code> <span data-i18n="record.inside"></span></li>
+      </ol>
+      <h3 data-i18n="record.server"></h3>
+      <ol>
+        <li><span data-i18n="record.config"></span> <code>SquadGame/ServerConfig/Server.cfg</code></li>
+        <li><code>RecordDemos=true</code> <span data-i18n="record.all"></span></li>
+        <li><code>AllowPublicClientsToRecord=true</code> <span data-i18n="record.public"></span></li>
+        <li><code>AdminDemoRec</code>, <code>AdminDemoStop</code> <span data-i18n="record.commands"></span></li>
+        <li><span data-i18n="record.serverFolder"></span> <code>SquadGame/Saved/Demos</code></li>
+      </ol>
+      <p data-i18n="record.share"></p>
+      <p class="soft" data-i18n="record.untested"></p>
     </dialog>
     <dialog id="card" aria-labelledby="cardName">
       <div id="cardHead">
@@ -483,7 +530,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
         <button id="cardSave" class="primary" data-i18n="card.save"></button>
       </div>
     </dialog>
-    <input hidden type="file" accept=".replay" id="file" />
+    <input hidden type="file" accept=".replay,.openreplay" id="file" />
     <main id="home">
       <div id="showcase">
         <canvas id="terrainPreview" aria-hidden="true"></canvas>
@@ -499,12 +546,14 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
         <p data-i18n="home.lead"></p>
         <div id="upload">
           <button class="primary" id="select"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M3 15v5h18v-5"/></svg><span data-i18n="home.select"></span></button>
+          <button id="sample" data-i18n="home.sample"></button>
           <span id="dropHint" data-i18n="home.hint"></span>
           <div id="status" role="status"></div>
           <progress hidden id="progress" max="1"></progress>
           <button hidden id="cancel" data-i18n="home.cancel"></button>
         </div>
         <div class="secure" data-i18n="home.private"></div>
+        <button id="recordOpen" class="quiet" data-i18n="record.title"></button>
       </div>
       <ol id="steps">
         <li><h2 data-i18n="home.step1"></h2><p data-i18n="home.step1Text"></p><code>%LOCALAPPDATA%\SquadGame\Saved\Demos</code></li>
@@ -706,16 +755,16 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.title": "Watch your Squad match again on the map",
   "home.lead": "See where each team came from, where the fights broke out and where the match turned.",
   "home.select": "Choose replay file",
-  "home.hint": "or drop your .replay file on this page",
+  "home.hint": "or drop your .replay or .openreplay file on this page",
   "home.private": "Your file stays on your device. Nothing is uploaded.",
   "home.cancel": "Cancel",
-  "home.preview": "Sample view",
+  "home.preview": "Illustration",
   "home.previewNote": "Illustrative movement",
-  "home.previewPlay": "Play the sample",
-  "home.previewPause": "Pause the sample",
-  "home.previewSeek": "Sample time",
+  "home.previewPlay": "Play the illustration",
+  "home.previewPause": "Pause the illustration",
+  "home.previewSeek": "Illustration time",
   "home.step1": "Find the recording",
-  "home.step1Text": "On Windows the game writes recordings to this folder:",
+  "home.step1Text": "On Windows recordings are in this folder:",
   "home.step2": "Open the file",
   "home.step2Text": "Choose it or drop it on the page. Reading takes a few seconds.",
   "home.step3": "Watch the match",
@@ -734,7 +783,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "guide.fit": "Fit the map",
   "status.checking": "Checking the recording…",
   "status.reading": "Reading the recording, {p}",
-  "error.select": "Choose a .replay file between 64 bytes and 1 GiB.",
+  "error.select": "Choose a .replay or .openreplay file between 64 bytes and 1 GiB.",
   "error.worker": "The browser could not start reading the file. Try again with a current version of Chrome.",
   "error.aborted": "Reading stopped. Check the file and free memory, then try again.",
   "error.damaged": "The recording is incomplete or its packet layout is not supported.",
@@ -1111,6 +1160,33 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "card.founder": "Created the squad",
   "card.otherWeapons": "Other weapons",
   "saved.bareNames": "Picture saved without the game's map and icons. Those can only be saved on the website. It shows player names.",
+  "share.open": "Share match",
+  "share.what": "Save the match as a file of a few megabytes. Whoever gets it opens it on this page and does not need the large recording.",
+  "share.same": "Score, events and match cards stay the same. Movements may be off by about 35 cm.",
+  "share.names": "Include player names",
+  "share.save": "Save file",
+  "share.working": "Making the file…",
+  "share.done": "File saved, {size} MB. It contains no player names.",
+  "share.doneNames": "File saved, {size} MB. It contains player names.",
+  "share.noNames": "This file contains no player names.",
+  "home.sample": "Watch a sample match",
+  "status.sample": "Loading the sample match…",
+  "error.sample": "The sample match could not be loaded. It is part of the website and of the assets folder.",
+  "error.newer": "This match file needs a newer version of Open Replay. Reload the page.",
+  "record.title": "No recording yet? How to get one",
+  "record.player": "As a player",
+  "record.setting": "In the game's settings, turn this on under Replay:",
+  "record.allowed": "The server must allow it too. This is off by default, so ask an admin if no recording appears.",
+  "record.folder": "After the match the recording is in this folder:",
+  "record.untested": "These steps come from the game's settings files and from guides of server hosts. We have not tried all of them in the game. Full matches were tested with server recordings only, so soldiers far away from you may be missing in your own recording.",
+  "record.server": "As a server admin",
+  "record.config": "Open this file and restart the server after the change:",
+  "record.all": "should record every match on the server and needs disk space. One guide says that an admin with auto record turned on must be on the server meanwhile.",
+  "record.public": "lets every player record. For selected players, use the admin access level ClientDemos instead.",
+  "record.serverFolder": "The recordings are in this folder on the server:",
+  "record.share": "One recording is enough for everyone: open it here and choose “Share match”.",
+  "record.inside": "or in its Saved subfolder.",
+  "record.commands": "start and stop a recording by hand. They need the admin access level Demos.",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).tr = {
@@ -1125,16 +1201,16 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.title": "Squad maçını haritada yeniden izle",
   "home.lead": "Takımların nereden geldiğini, çatışmaların nerede koptuğunu ve maçın nerede döndüğünü gör.",
   "home.select": "Replay dosyası seç",
-  "home.hint": "ya da .replay dosyanı bu sayfaya bırak",
+  "home.hint": "ya da .replay veya .openreplay dosyanı bu sayfaya bırak",
   "home.private": "Dosyan cihazında kalır, hiçbir yere yüklenmez.",
   "home.cancel": "İptal",
-  "home.preview": "Örnek görünüm",
+  "home.preview": "Canlandırma",
   "home.previewNote": "Temsili hareketler",
-  "home.previewPlay": "Örneği oynat",
-  "home.previewPause": "Örneği duraklat",
-  "home.previewSeek": "Örnek zamanı",
+  "home.previewPlay": "Canlandırmayı oynat",
+  "home.previewPause": "Canlandırmayı duraklat",
+  "home.previewSeek": "Canlandırma zamanı",
   "home.step1": "Kaydı bul",
-  "home.step1Text": "Oyun, Windows’ta kayıtları bu klasöre yazar:",
+  "home.step1Text": "Kayıtlar Windows’ta bu klasördedir:",
   "home.step2": "Dosyayı aç",
   "home.step2Text": "Dosyayı seç ya da sayfaya bırak. Okuması birkaç saniye sürer.",
   "home.step3": "Maçı izle",
@@ -1153,7 +1229,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "guide.fit": "Haritaya sığdır",
   "status.checking": "Kayıt denetleniyor…",
   "status.reading": "Kayıt okunuyor, {p}",
-  "error.select": "64 bayt ile 1 GiB arasında bir .replay dosyası seç.",
+  "error.select": "64 bayt ile 1 GiB arasında bir .replay ya da .openreplay dosyası seç.",
   "error.worker": "Tarayıcı dosyayı okuyacak işlemi başlatamadı. Güncel Chrome ile tekrar dene.",
   "error.aborted": "İşlem kesildi. Dosyayı ve boş belleği kontrol edip tekrar dene.",
   "error.damaged": "Kayıt eksik ya da paket düzeni desteklenmiyor.",
@@ -1530,6 +1606,33 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "card.founder": "Mangayı kurdu",
   "card.otherWeapons": "Diğer silahlar",
   "saved.bareNames": "Resim, oyunun harita ve simgeleri olmadan indirildi. Bunlar yalnız sitede kaydedilebilir. Oyuncu adları görünüyor.",
+  "share.open": "Maçı paylaş",
+  "share.what": "Maçı birkaç MB’lık bir dosya olarak kaydet. Dosyayı alan kişi bu sayfada açar, büyük kayda gerek kalmaz.",
+  "share.same": "Skor, olaylar ve karneler aynı kalır. Hareketler yaklaşık 35 cm sapabilir.",
+  "share.names": "Oyuncu adlarını ekle",
+  "share.save": "Dosyayı kaydet",
+  "share.working": "Dosya hazırlanıyor…",
+  "share.done": "Dosya indirildi, {size} MB. İçinde oyuncu adı yok.",
+  "share.doneNames": "Dosya indirildi, {size} MB. İçinde oyuncu adları var.",
+  "share.noNames": "Bu dosyada oyuncu adı yok.",
+  "home.sample": "Örnek maçı izle",
+  "status.sample": "Örnek maç yükleniyor…",
+  "error.sample": "Örnek maç yüklenemedi. Örnek, sitede ve assets klasöründe bulunur.",
+  "error.newer": "Bu maç dosyası Open Replay’in daha yeni bir sürümünü istiyor. Sayfayı yenile.",
+  "record.title": "Kaydım yok, nasıl alırım?",
+  "record.player": "Oyuncuysan",
+  "record.setting": "Oyunun ayarlarında, Replay bölümünde şunu aç:",
+  "record.allowed": "Sunucunun da izin vermesi gerekir. İzin varsayılan olarak kapalıdır, kayıt oluşmuyorsa bir yöneticiye sor.",
+  "record.folder": "Maçtan sonra kayıt bu klasördedir:",
+  "record.untested": "Bu adımlar oyunun ayar dosyalarından ve sunucu sağlayıcılarının rehberlerinden derlendi, hepsini oyunda denemedik. Tam maçlar yalnız sunucu kayıtlarıyla sınandı, kendi kaydında senden uzaktaki askerler eksik olabilir.",
+  "record.server": "Sunucu yöneticisiysen",
+  "record.config": "Bu dosyayı aç, değişiklikten sonra sunucuyu yeniden başlat:",
+  "record.all": "sunucudaki her maçı kaydetmeli, disk alanı ister. Bir rehbere göre o sırada otomatik kaydı açık bir yönetici sunucuda olmalıdır.",
+  "record.public": "her oyuncunun kayıt almasına izin verir. Yalnız seçtiğin oyuncular için ClientDemos yönetici yetkisini kullan.",
+  "record.serverFolder": "Kayıtlar sunucuda bu klasördedir:",
+  "record.share": "Herkes için tek kayıt yeter: kaydı burada aç ve “Maçı paylaş”ı seç.",
+  "record.inside": "ya da içindeki Saved klasöründedir.",
+  "record.commands": "kaydı elle başlatır ve durdurur. Demos yönetici yetkisi ister.",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).de = {
@@ -1544,16 +1647,16 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.title": "Sieh dir dein Squad-Match auf der Karte noch einmal an",
   "home.lead": "Erkenne, woher die Teams kamen, wo die Gefechte ausbrachen und wann das Match kippte.",
   "home.select": "Replay-Datei wählen",
-  "home.hint": "oder .replay-Datei auf dieser Seite ablegen",
+  "home.hint": "oder .replay- oder .openreplay-Datei auf dieser Seite ablegen",
   "home.private": "Deine Datei bleibt auf deinem Gerät. Nichts wird hochgeladen.",
   "home.cancel": "Abbrechen",
-  "home.preview": "Beispielansicht",
+  "home.preview": "Animation",
   "home.previewNote": "Nachgestellte Bewegungen",
-  "home.previewPlay": "Beispiel abspielen",
-  "home.previewPause": "Beispiel anhalten",
-  "home.previewSeek": "Zeit im Beispiel",
+  "home.previewPlay": "Animation abspielen",
+  "home.previewPause": "Animation anhalten",
+  "home.previewSeek": "Zeit in der Animation",
   "home.step1": "Aufnahme finden",
-  "home.step1Text": "Unter Windows speichert das Spiel Aufnahmen in diesem Ordner:",
+  "home.step1Text": "Unter Windows liegen Aufnahmen in diesem Ordner:",
   "home.step2": "Datei öffnen",
   "home.step2Text": "Wähle sie aus oder lege sie auf der Seite ab. Das Einlesen dauert einige Sekunden.",
   "home.step3": "Match ansehen",
@@ -1572,7 +1675,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "guide.fit": "Karte einpassen",
   "status.checking": "Aufnahme wird geprüft…",
   "status.reading": "Aufnahme wird gelesen, {p}",
-  "error.select": "Wähle eine .replay-Datei zwischen 64 Byte und 1 GiB.",
+  "error.select": "Wähle eine .replay- oder .openreplay-Datei zwischen 64 Byte und 1 GiB.",
   "error.worker": "Der Browser konnte das Einlesen nicht starten. Versuche es mit einer aktuellen Chrome-Version.",
   "error.aborted": "Das Einlesen wurde abgebrochen. Prüfe die Datei und den freien Speicher und versuche es erneut.",
   "error.damaged": "Die Aufnahme ist unvollständig oder ihr Paketaufbau wird nicht unterstützt.",
@@ -1949,6 +2052,33 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "card.founder": "Gründete den Trupp",
   "card.otherWeapons": "Andere Waffen",
   "saved.bareNames": "Bild ohne Karte und Symbole des Spiels gespeichert. Diese lassen sich nur auf der Website speichern. Es zeigt Spielernamen.",
+  "share.open": "Match teilen",
+  "share.what": "Speichere das Match als Datei von wenigen Megabyte. Wer sie bekommt, öffnet sie auf dieser Seite und braucht die große Aufnahme nicht.",
+  "share.same": "Punktestand, Ereignisse und Spielberichte bleiben gleich. Bewegungen können um etwa 35 cm abweichen.",
+  "share.names": "Spielernamen aufnehmen",
+  "share.save": "Datei speichern",
+  "share.working": "Datei wird erstellt…",
+  "share.done": "Datei gespeichert, {size} MB. Sie enthält keine Spielernamen.",
+  "share.doneNames": "Datei gespeichert, {size} MB. Sie enthält Spielernamen.",
+  "share.noNames": "Diese Datei enthält keine Spielernamen.",
+  "home.sample": "Beispielmatch ansehen",
+  "status.sample": "Beispielmatch wird geladen…",
+  "error.sample": "Das Beispielmatch konnte nicht geladen werden. Es gehört zur Website und zum Ordner assets.",
+  "error.newer": "Diese Matchdatei braucht eine neuere Version von Open Replay. Lade die Seite neu.",
+  "record.title": "Keine Aufnahme? So bekommst du eine",
+  "record.player": "Als Spieler",
+  "record.setting": "Schalte in den Einstellungen des Spiels unter Replay Folgendes ein:",
+  "record.allowed": "Auch der Server muss es erlauben. Das ist standardmäßig aus. Frag einen Admin, wenn keine Aufnahme entsteht.",
+  "record.folder": "Nach dem Match liegt die Aufnahme in diesem Ordner:",
+  "record.untested": "Diese Schritte stammen aus den Einstellungsdateien des Spiels und aus Anleitungen von Serveranbietern. Wir haben nicht alle im Spiel ausprobiert. Ganze Matches wurden nur mit Serveraufnahmen getestet, in deiner eigenen Aufnahme können weit entfernte Soldaten fehlen.",
+  "record.server": "Als Serveradmin",
+  "record.config": "Öffne diese Datei und starte den Server nach der Änderung neu:",
+  "record.all": "soll jedes Match auf dem Server aufnehmen und braucht Speicherplatz. Laut einer Anleitung muss dabei ein Admin mit eingeschalteter automatischer Aufnahme auf dem Server sein.",
+  "record.public": "erlaubt allen Spielern die Aufnahme. Für ausgewählte Spieler gibt es stattdessen das Adminrecht ClientDemos.",
+  "record.serverFolder": "Die Aufnahmen liegen auf dem Server in diesem Ordner:",
+  "record.share": "Eine Aufnahme reicht für alle: Öffne sie hier und wähle „Match teilen“.",
+  "record.inside": "oder im Unterordner Saved.",
+  "record.commands": "starten und beenden eine Aufnahme von Hand. Dafür ist das Adminrecht Demos nötig.",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).ru = {
@@ -1963,16 +2093,16 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "home.title": "Пересмотрите матч Squad на карте",
   "home.lead": "Узнайте, откуда пришли команды, где вспыхнули бои и когда матч переломился.",
   "home.select": "Выбрать файл реплея",
-  "home.hint": "или перетащите файл .replay на эту страницу",
+  "home.hint": "или перетащите файл .replay или .openreplay на эту страницу",
   "home.private": "Файл остаётся на вашем устройстве и никуда не загружается.",
   "home.cancel": "Отмена",
-  "home.preview": "Пример",
+  "home.preview": "Анимация",
   "home.previewNote": "Условные перемещения",
-  "home.previewPlay": "Запустить пример",
-  "home.previewPause": "Остановить пример",
-  "home.previewSeek": "Время примера",
+  "home.previewPlay": "Запустить анимацию",
+  "home.previewPause": "Остановить анимацию",
+  "home.previewSeek": "Время анимации",
   "home.step1": "Найдите запись",
-  "home.step1Text": "В Windows игра сохраняет записи в этой папке:",
+  "home.step1Text": "В Windows записи лежат в этой папке:",
   "home.step2": "Откройте файл",
   "home.step2Text": "Выберите его или перетащите на страницу. Чтение займёт несколько секунд.",
   "home.step3": "Смотрите матч",
@@ -1991,7 +2121,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "guide.fit": "Показать всю карту",
   "status.checking": "Проверяем запись…",
   "status.reading": "Читаем запись, {p}",
-  "error.select": "Выберите файл .replay размером от 64 байт до 1 ГиБ.",
+  "error.select": "Выберите файл .replay или .openreplay размером от 64 байт до 1 ГиБ.",
   "error.worker": "Браузер не смог начать чтение файла. Попробуйте в свежей версии Chrome.",
   "error.aborted": "Чтение прервано. Проверьте файл и свободную память и попробуйте снова.",
   "error.damaged": "Запись неполная или её структура пакетов не поддерживается.",
@@ -2368,6 +2498,33 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "card.founder": "Создал отряд",
   "card.otherWeapons": "Другое оружие",
   "saved.bareNames": "Картинка сохранена без карты и значков игры. Их можно сохранить только на сайте. На ней видны имена игроков.",
+  "share.open": "Поделиться матчем",
+  "share.what": "Сохраните матч в файл размером в несколько мегабайт. Получатель откроет его на этой странице, большая запись не нужна.",
+  "share.same": "Счёт, события и карточки остаются такими же. Движения могут отличаться примерно на 35 см.",
+  "share.names": "Добавить имена игроков",
+  "share.save": "Сохранить файл",
+  "share.working": "Файл создаётся…",
+  "share.done": "Файл сохранён, {size} МБ. Имён игроков в нём нет.",
+  "share.doneNames": "Файл сохранён, {size} МБ. В нём есть имена игроков.",
+  "share.noNames": "В этом файле нет имён игроков.",
+  "home.sample": "Посмотреть пример матча",
+  "status.sample": "Пример матча загружается…",
+  "error.sample": "Не удалось загрузить пример матча. Он есть на сайте и в папке assets.",
+  "error.newer": "Этому файлу матча нужна более новая версия Open Replay. Обновите страницу.",
+  "record.title": "Нет записи? Как её получить",
+  "record.player": "Если вы игрок",
+  "record.setting": "В настройках игры, в разделе Replay, включите:",
+  "record.allowed": "Сервер тоже должен это разрешать. По умолчанию запись запрещена. Если она не появляется, спросите администратора.",
+  "record.folder": "После матча запись лежит в этой папке:",
+  "record.untested": "Эти шаги взяты из файлов настроек игры и инструкций хостингов. Мы проверили в игре не все из них. Полные матчи проверены только на серверных записях, поэтому в вашей записи может не быть далёких от вас солдат.",
+  "record.server": "Если вы администратор сервера",
+  "record.config": "Откройте этот файл, а после изменения перезапустите сервер:",
+  "record.all": "должно записывать каждый матч на сервере и занимает место на диске. По одной из инструкций, в это время на сервере должен быть администратор с включённой автозаписью.",
+  "record.public": "разрешает запись всем игрокам. Для отдельных игроков используйте право администратора ClientDemos.",
+  "record.serverFolder": "Записи лежат на сервере в этой папке:",
+  "record.share": "Одной записи хватит всем: откройте её здесь и выберите «Поделиться матчем».",
+  "record.inside": "или в её подпапке Saved.",
+  "record.commands": "запускают и останавливают запись вручную. Нужно право администратора Demos.",
 };
 </script>
     <script>// Texts live in lang/*.js. This file picks a language and fills the page.
@@ -4356,6 +4513,286 @@ function decodeReplay(buffer, progress = () => {}) {
 }
 if (typeof module !== "undefined") module.exports = decodeReplay;
 </script>
+    <script>// The small match file (.openreplay): a decoded match, thinned and compressed.
+// One function, because the page sends its text to a worker.
+// Layout: "OPENREPLAY1\n", then gzip of [JSON length, uint32][JSON][number columns].
+function matchFile() {
+  const MAGIC = "OPENREPLAY",
+    VERSION = 1,
+    MAX_OPEN = 512 * 1024 ** 2, // decompressed bytes
+    WIDTH = { points: 6, flight: 5, aim: 3 },
+    // Largest distance between a dropped sample and the line that replaces it: cm and degrees.
+    OFF = [0, 25, 25, 50, 8, 5, 5],
+    GAP = 500, // ms, the player does not connect samples further apart
+    STEP = 250, // ms between the samples put back when the file is opened
+    // Places, directions and angles are rounded: 0.01 cm or 0.1 degrees. Every other number stays as recorded.
+    ROUND = ["points", "roll", "aim", "flight", "turn"],
+    PLACE = ["origin", "direction", "hit", "center", "rawHit", "surfaceNormal", "traceStart", "traceEnd", "position", "start", "normal", "xyz", "x", "y", "z", "effects"];
+  const turn = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+
+  // Which samples of a track stay. Everything else lies close to a line between two of them.
+  function keep(a, pins) {
+    const p = a.points,
+      n = p.length / 6,
+      kept = n ? [0] : [],
+      fits = (i, j) => {
+        const s = i * 6, e = j * 6, span = p[e] - p[s];
+        if (!(span > 0)) return false;
+        for (let k = i + 1; k <= j; k++) {
+          const c = k * 6;
+          if (p[c] - p[c - 6] > GAP || (k < j && pins?.has(k))) return false;
+          const f = (p[c] - p[s]) / span;
+          for (let v = 1; v < 4; v++) if (Math.abs(p[s + v] + f * (p[e + v] - p[s + v]) - p[c + v]) > OFF[v]) return false;
+          for (let v = 4; v < 6; v++) if (Math.abs(turn(p[s + v] + f * turn(p[e + v] - p[s + v]) - p[c + v])) > OFF[v]) return false;
+          if (a.roll && Math.abs(turn(a.roll[i] + f * turn(a.roll[j] - a.roll[i]) - a.roll[k])) > OFF[6]) return false;
+        }
+        return true;
+      };
+    for (let i = 0; i < n - 1; ) {
+      let best = i + 1;
+      for (let step = 1, j = i + 2; j < n && fits(i, j); step = Math.min(step * 2, 32), j += step) best = j;
+      kept.push(best);
+      i = best;
+    }
+    return kept;
+  }
+  function thin(match) {
+    // The samples around every event stay, so distances and fights come out the same.
+    const byId = new Map(match.tracks.map((a) => [a.id, a])),
+      pins = new Map(),
+      // With a spot, only a body within 4 m of it matters.
+      pin = (id, ms, spot) => {
+        const p = byId.get(id)?.points;
+        if (!p?.length) return;
+        let lo = 0, hi = p.length / 6;
+        while (lo + 1 < hi) {
+          const k = (lo + hi) >> 1;
+          if (p[6 * k] <= ms) lo = k;
+          else hi = k;
+        }
+        if (spot && Math.hypot(p[6 * lo + 1] - spot.x, p[6 * lo + 2] - spot.y) > 400) return;
+        if (!pins.has(id)) pins.set(id, new Set());
+        pins.get(id).add(lo).add(lo + 1);
+      };
+    const rides = new Map();
+    for (const r of match.rides) rides.set(r.soldier, [...(rides.get(r.soldier) || []), r]);
+    for (const [ms, id, , , d] of match.events)
+      for (const body of [id, d?.source])
+        if (body) {
+          pin(body, ms);
+          for (const r of rides.get(body) || []) if (r.start <= ms && ms <= r.end) pin(r.vehicle, ms);
+        }
+    // Who digs down a radio is told by who stands within 2 m when it loses health.
+    const soldiers = match.tracks.filter((a) => a.side);
+    for (const o of match.objects)
+      for (let i = 2; i < (o.health?.length || 0); i += 2)
+        if (o.health[i + 1] < o.health[i - 1])
+          for (const a of soldiers) if (a.points[0] <= o.health[i] && a.end >= o.health[i] - 8000) pin(a.id, o.health[i], o);
+    return match.tracks.map((a) => {
+      // The pitch of a soldier's view is not shown anywhere.
+      const { look, ...rest } = a;
+      if (a.flight || (a.roll && a.roll.length !== a.points.length / 6)) return rest;
+      const kept = keep(a, pins.get(a.id)),
+        points = new Float32Array(kept.length * 6);
+      kept.forEach((k, i) => points.set(a.points.subarray(k * 6, k * 6 + 6), i * 6));
+      const row = { ...rest, points, joined: kept.map((k, i) => (i && k - kept[i - 1] > 1 ? 1 : 0)) };
+      if (a.roll) row.roll = Float32Array.from(kept, (k) => a.roll[k]);
+      return row;
+    });
+  }
+  // Samples between two joined ones come back on the line, close enough for the player to connect.
+  function fill(a) {
+    const { points: p, roll, joined } = a;
+    delete a.joined;
+    if (!joined) return;
+    const out = [], rolls = [];
+    for (let i = 0; i < p.length / 6; i++) {
+      const c = i * 6, s = c - 6, span = joined[i] ? p[c] - p[s] : 0;
+      for (let k = 1, parts = Math.ceil(span / STEP); k < parts; k++) {
+        const f = k / parts;
+        out.push(Math.round(p[s] + f * span));
+        for (let v = 1; v < 4; v++) out.push(p[s + v] + f * (p[c + v] - p[s + v]));
+        for (let v = 4; v < 6; v++) out.push(p[s + v] + f * turn(p[c + v] - p[s + v]));
+        if (roll) rolls.push(roll[i - 1] + f * turn(roll[i] - roll[i - 1]));
+      }
+      for (let v = 0; v < 6; v++) out.push(p[c + v]);
+      if (roll) rolls.push(roll[i]);
+    }
+    a.points = new Float32Array(out);
+    if (roll) a.roll = new Float32Array(rolls);
+  }
+
+  const word = new DataView(new ArrayBuffer(4)),
+    bits = (v) => (word.setFloat32(0, v), word.getInt32(0)),
+    number = (v) => (word.setInt32(0, v), word.getFloat32(0));
+  // Numbers go into columns of differences, everything else into JSON.
+  function encode(match) {
+    let bytes = new Uint8Array(1 << 20), size = 0;
+    const write = (v) => {
+      if (size + 10 > bytes.length) {
+        const more = new Uint8Array(bytes.length * 2);
+        more.set(bytes);
+        bytes = more;
+      }
+      for (v = v < 0 ? -v * 2 - 1 : v * 2; v > 127; v = Math.floor(v / 128)) bytes[size++] = (v % 128) + 128;
+      bytes[size++] = v;
+    };
+    const column = (list, key) => {
+      // Build points are also called "points", but only recorded paths are typed arrays.
+      const place = ArrayBuffer.isView(list) && ROUND.includes(key),
+        width = (place && WIDTH[key]) || 2,
+        w = list.length % width ? 1 : width,
+        scales = [], from = size;
+      for (let c = 0; c < w; c++) {
+        let whole = true;
+        for (let i = c; i < list.length && whole; i += w) whole = Number.isInteger(list[i]);
+        // Scale 0 keeps the bits of a 32-bit number.
+        const scale = whole ? 1 : !place ? 0 : c > 3 || key === "roll" || (c && key === "aim") ? 10 : 100;
+        scales.push(scale);
+        for (let i = c, last = 0; i < list.length; i += w) {
+          const v = scale ? Math.round(list[i] * scale) : bits(list[i]);
+          write(v - last);
+          last = v;
+        }
+      }
+      return { "#": [ArrayBuffer.isView(list) ? 1 : 0, list.length, from, ...scales] };
+    };
+    const seen = new Map(), shared = [];
+    const count = (v) => {
+      if (!v || typeof v !== "object" || ArrayBuffer.isView(v)) return;
+      const n = seen.get(v) || 0;
+      seen.set(v, n + 1);
+      if (!n) for (const k in v) count(v[k]);
+    };
+    count(match);
+    const slots = new Map();
+    const plain = (v, key, place) => {
+      if (typeof v === "number") {
+        if (!Number.isFinite(v)) throw Error("number");
+        if (Number.isInteger(v)) return v;
+        const scale = Math.abs(v) >= 100 ? 100 : 1e5;
+        return place || PLACE.includes(key) ? Math.round(v * scale) / scale : v;
+      }
+      if (v === undefined) return { $: -1 };
+      if (!v || typeof v !== "object") return v;
+      // An object that is used twice is stored once.
+      if (seen.get(v) > 1) {
+        if (!slots.has(v)) {
+          const slot = shared.push(null) - 1;
+          slots.set(v, slot);
+          shared[slot] = body(v, key, place);
+        }
+        return { $: slots.get(v) };
+      }
+      return body(v, key, place);
+    };
+    const single = (v) => Number.isFinite(v) && Math.fround(v) === v;
+    const body = (v, key, place = PLACE.includes(key)) => {
+      if (ArrayBuffer.isView(v)) return column(v, key);
+      if (Array.isArray(v))
+        return v.length > 7 && v.every(single) ? column(v, key) : v.map((x) => plain(x, "", place));
+      return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, plain(x, k, place || undefined)]));
+    };
+    const text = new TextEncoder().encode(JSON.stringify({ match: plain(match), shared }));
+    return join(text, bytes.subarray(0, size));
+  }
+  function join(text, columns) {
+    const all = new Uint8Array(4 + text.length + columns.length);
+    new DataView(all.buffer).setUint32(0, text.length);
+    all.set(text, 4);
+    all.set(columns, 4 + text.length);
+    return all;
+  }
+  function split(all) {
+    const length = new DataView(all.buffer, all.byteOffset).getUint32(0);
+    if (length > all.length - 4) throw Error("error.damaged");
+    return [JSON.parse(new TextDecoder().decode(all.subarray(4, 4 + length))), all.subarray(4 + length)];
+  }
+  function decode(all) {
+    const [{ match, shared }, columns] = split(all);
+    const column = ([typed, length, from, ...scales]) => {
+      const w = scales.length;
+      if (!(w > 0 && length >= 0 && from >= 0 && length <= columns.length - from)) throw Error("error.damaged");
+      const list = typed ? new Float32Array(length) : new Array(length).fill(0);
+      let at = from;
+      for (let c = 0; c < w; c++)
+        for (let i = c, last = 0; i < length; i += w) {
+          let v = 0, scale = 1, byte;
+          do {
+            byte = columns[at++];
+            if (byte === undefined) throw Error("error.damaged");
+            v += (byte % 128) * scale;
+            scale *= 128;
+          } while (byte > 127);
+          last += v % 2 ? -(v + 1) / 2 : v / 2;
+          list[i] = scales[c] ? last / scales[c] : number(last);
+        }
+      return list;
+    };
+    const value = (v) => {
+      if (!v || typeof v !== "object") return v;
+      if (v["#"]) return column(v["#"]);
+      if (v.$ !== undefined) return v.$ < 0 ? undefined : done[v.$];
+      for (const k of Object.keys(v)) v[k] = value(v[k]);
+      return v;
+    };
+    // Columns inside the shared list first, so that a reference finds the finished object.
+    const done = shared.map((v) => (v["#"] ? column(v["#"]) : v));
+    done.forEach((v, i) => shared[i]["#"] || value(v));
+    value(match);
+    return match;
+  }
+  async function squeeze(all) {
+    const stream = new Blob([all]).stream().pipeThrough(new CompressionStream("gzip"));
+    return new Uint8Array(await new Response(new Blob([MAGIC + VERSION + "\n", await new Response(stream).blob()]).stream()).arrayBuffer());
+  }
+  const head = (buffer) => new TextDecoder("latin1").decode(new Uint8Array(buffer, 0, Math.min(12, buffer.byteLength)));
+  async function unzip(buffer) {
+    if (head(buffer) !== MAGIC + VERSION + "\n") throw Error("error.newer");
+    const reader = new Blob([new Uint8Array(buffer, 12)]).stream().pipeThrough(new DecompressionStream("gzip")).getReader(),
+      parts = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if ((size += value.length) > MAX_OPEN) throw Error("error.damaged");
+      parts.push(value);
+    }
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) all.set(part, (at += part.length) - part.length);
+    return all;
+  }
+  const nameless = (players) =>
+    Object.fromEntries(Object.entries(players).map(([id, { alias, ...rest }]) => [id, rest]));
+
+  return {
+    is: (buffer) => head(buffer).startsWith(MAGIC),
+    async pack(match, names) {
+      const players = names ? match.players : nameless(match.players);
+      return squeeze(encode({ ...match, players, tracks: thin(match) }));
+    },
+    async unpack(buffer) {
+      const match = decode(await unzip(buffer));
+      match.tracks.forEach(fill);
+      const ok =
+        Number.isFinite(match.duration) && typeof match.layer === "string" && match.players && match.teams &&
+        ["tracks", "events", "tickets", "sides", "objectives", "objects", "marks", "air", "shots", "rides"].every((k) => Array.isArray(match[k])) &&
+        match.tracks.every((a) => a.points instanceof Float32Array && a.points.length && a.points.length % 6 === 0);
+      if (!ok) throw Error("error.damaged");
+      return match;
+    },
+    // Save a small file again. It is not thinned a second time.
+    async again(buffer, names) {
+      if (names) return new Uint8Array(buffer);
+      const [json, columns] = split(await unzip(buffer));
+      json.match.players = nameless(json.match.players);
+      return squeeze(join(new TextEncoder().encode(JSON.stringify(json)), columns));
+    },
+  };
+}
+if (typeof module !== "undefined") module.exports = matchFile();
+</script>
     <script>// Last recorded value at or before t, for [ms, value, ms, value, ...] lists.
 function valueAt(list, t) {
   let value;
@@ -5360,9 +5797,50 @@ function stopJob(message) {
   $("cancel").hidden = $("progress").hidden = true;
   $("select").hidden = false;
 }
+// Reads a recording, or makes the small file of it, without blocking the page.
+function reader(task, on) {
+  const code =
+    decodeReplay.toString() + matchFile.toString() +
+    `
+ onmessage=async({data:{file,save,names}})=>{
+ try{
+ const small=matchFile(),buffer=await file.arrayBuffer(),is=small.is(buffer),
+  read=()=>decodeReplay(buffer,n=>postMessage({progress:n}));
+ // Small files need a browser that can compress, recordings do not.
+ if((is||save)&&typeof DecompressionStream==="undefined")throw Error("error.worker");
+ if(save){
+  const bytes=is?await small.again(buffer,names):await small.pack(read(),names);
+  return postMessage({bytes},[bytes.buffer]);
+ }
+ const data=is?await small.unpack(buffer):read();
+ postMessage({data},data.tracks.map(t=>t.points.buffer))
+ }catch(err){postMessage({error:err instanceof RangeError?"error.truncated":err.name==="NotReadableError"?"error.aborted":err.message})}
+ }`;
+  const url = URL.createObjectURL(
+    new Blob([code], { type: "text/javascript" }),
+  );
+  let worker;
+  try {
+    worker = new Worker(url);
+  } catch {
+    return on({ error: "error.worker" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  worker.onerror = () => on({ error: "error.aborted" });
+  // Anything that is not one of our codes is a decoding fault.
+  worker.onmessage = ({ data }) =>
+    on(data.error && !/^error\.\w+$/.test(data.error) ? { error: "error.damaged" } : data);
+  worker.postMessage(task);
+  return worker;
+}
+// The file of the open match. The small file is made from it again.
+let source;
 function load(file) {
   if (!file) return;
   playing = false;
+  source = null;
+  stopShare();
   match = null;
   $("altitude").actor = null;
   $("altitude").onclick = null;
@@ -5374,7 +5852,7 @@ function load(file) {
   $("home").hidden = false;
   stopJob();
   if (
-    !/\.replay$/i.test(file.name) ||
+    !/\.(open)?replay$/i.test(file.name) ||
     file.size > 1024 ** 3 ||
     file.size < 64
   )
@@ -5383,45 +5861,83 @@ function load(file) {
   $("select").hidden = true;
   $("progress").value = 0;
   status("status.checking");
-  const code =
-    decodeReplay.toString() +
-    `
- onmessage=async e=>{
- try{
- const data=decodeReplay(await e.data.arrayBuffer(),n=>postMessage({progress:n}));
- postMessage({data},data.tracks.map(t=>t.points.buffer))
- }catch(err){postMessage({error:err instanceof RangeError?"error.truncated":err.message})}
- }`;
-  const url = URL.createObjectURL(
-    new Blob([code], { type: "text/javascript" }),
-  );
-  try {
-    job = new Worker(url);
-  } catch {
-    return stopJob("error.worker");
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-  const worker = job;
-  worker.onerror = () => {
-    if (job === worker)
-      stopJob("error.aborted");
-  };
-  worker.onmessage = ({ data }) => {
-    if (job !== worker) return;
-    // Anything that is not one of our codes is a decoding fault.
-    if (data.error)
-      return stopJob(/^error\.\w+$/.test(data.error) ? data.error : "error.damaged");
-    if (data.data) {
+  const worker = reader({ file }, ({ error, data, progress }) => {
+    if (worker && job !== worker) return;
+    if (error) return stopJob(error);
+    if (data) {
       stopJob();
-      start(data.data);
-      return;
+      source = file;
+      try {
+        return start(data);
+      } catch (e) {
+        // A small file can be put together by hand, so it may lack what the player needs.
+        console.error(e);
+        match = source = null;
+        $("viewer").hidden = true;
+        $("home").hidden = false;
+        return status("error.damaged");
+      }
     }
-    $("progress").value = data.progress;
-    status("status.reading", { p: pct(Math.floor(data.progress * 100) / 100) });
-  };
-  worker.postMessage(file);
+    $("progress").value = progress;
+    status("status.reading", { p: pct(Math.floor(progress * 100) / 100) });
+  });
+  job = worker;
 }
+// The sample is a script, because the page is not allowed to open connections.
+$("sample").onclick = () => {
+  const script = make("script"),
+    done = (key) => {
+      script.remove();
+      $("sample").disabled = false;
+      if (statusNow[0] === "status.sample") status(key);
+      else return true;
+    };
+  script.src = "assets/sample.js";
+  script.onerror = () => done("error.sample");
+  script.onload = () => {
+    const text = window.replaySample;
+    delete window.replaySample;
+    // Another file was opened in the meantime.
+    if (done()) return;
+    load(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], "sample.openreplay"));
+  };
+  $("sample").disabled = true;
+  status("status.sample");
+  document.head.append(script);
+};
+let sharing;
+function stopShare(key, values) {
+  sharing?.terminate();
+  sharing = null;
+  $("shareProgress").hidden = true;
+  $("shareSave").disabled = false;
+  $("shareNote").textContent = key ? say(key, values) : "";
+}
+$("shareOpen").onclick = () => {
+  if (!sharing) stopShare();
+  $("shareNames").checked = false;
+  $("shareNames").disabled = nameless();
+  $("share").showModal();
+};
+$("share").onclose = () => sharing && stopShare();
+$("shareNames").onchange = () => stopShare();
+$("shareSave").onclick = () => {
+  const names = $("shareNames").checked,
+    name = fileStem() + ".openreplay";
+  stopShare("share.working");
+  $("shareSave").disabled = true;
+  $("shareProgress").hidden = false;
+  $("shareProgress").value = 0;
+  sharing = reader({ file: source, save: true, names }, ({ error, bytes, progress }) => {
+    if (error) return stopShare(error);
+    if (!bytes) return ($("shareProgress").value = progress);
+    download(new Blob([bytes], { type: "application/octet-stream" }), name);
+    stopShare(names ? "share.doneNames" : "share.done", { size: fmt(bytes.length / 1e6, 1) });
+  });
+};
+$("recordOpen").onclick = () => $("record").showModal();
+for (const button of document.querySelectorAll("dialog .close")) button.onclick = () => button.closest("dialog").close();
+const nameless = () => !Object.values(match.players).some((p) => p.alias);
 for (const id of ["open", "select"]) $(id).onclick = () => $("file").click();
 $("cancel").onclick = () => stopJob();
 $("file").onchange = (e) => {
@@ -5443,6 +5959,13 @@ function start(data) {
   layers(false);
   match = data;
   $("names").checked = false;
+  // A small file usually comes without names.
+  for (const id of ["names", "cardNames"]) {
+    $(id).disabled = nameless();
+    $(id).parentElement.title = $(id).disabled ? say("share.noNames") : "";
+    if ($(id).disabled) $(id).parentElement.dataset.i18nTitle = "share.noNames";
+    else delete $(id).parentElement.dataset.i18nTitle;
+  }
   chooseMap();
   $("search").value = "";
   peopleView("roster");
@@ -6174,7 +6697,7 @@ addEventListener("change", (e) => {
 window.onkeydown = (e) => {
   if (e.key === "Tab") mouseFocus = false;
   const { tagName, id } = e.target;
-  if (!match || $("guide").open || $("card").open || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
+  if (!match || document.querySelector("dialog[open]") || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space" && !mouseFocus && ["BUTTON", "SUMMARY"].includes(tagName)) return;
   if (id === "seek" && e.key.startsWith("Arrow")) e.preventDefault();
@@ -8593,6 +9116,14 @@ $("cardMap").onclick = (e) => {
 // picture is then painted again without them.
 let plain = false;
 const usable = (image) => !plain || image.own;
+function download(blob, name) {
+  const link = make("a"),
+    url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 async function savePicture(name, width, height, scale, draw) {
   for (plain of [false, true]) {
     const canvas = document.createElement("canvas");
@@ -8607,12 +9138,7 @@ async function savePicture(name, width, height, scale, draw) {
       plain = false;
       const blob = await ready;
       if (!blob) return "error.picture";
-      const link = make("a"),
-        url = URL.createObjectURL(blob);
-      link.href = url;
-      link.download = name + ".png";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      download(blob, name + ".png");
       return $("names").checked ? (bare ? "saved.bareNames" : "saved.names") : bare ? "saved.bare" : "saved.done";
     } catch (e) {
       plain = false;

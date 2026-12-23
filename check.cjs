@@ -1,7 +1,80 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   decode = require("./decoder.js"),
-  summarize = require("./summary.js");
+  summarize = require("./summary.js"),
+  files = require("./pack.js");
+require("./zones.js");
+const buffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+// The first place where two results differ. Only places, directions and angles may be rounded.
+const rounded = /\.(x|y|z|points|aim|flight|turn|origin|direction|normal|surfaceNormal|center|xyz|rawHit|traceStart|traceEnd|position|hit|start)(\.\d+)*$/;
+function difference(a, b, where = "") {
+  if (a === b || (a == null && b == null)) return;
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= 0.051 && rounded.test(where) ? undefined : `${where}: ${a} / ${b}`;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return `${where}: ${typeof a} / ${typeof b}`;
+  if (a instanceof Map) [a, b] = [[...a], [...b]];
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const found = difference(a[key], b[key], where + "." + key);
+    if (found) return found;
+  }
+}
+// The small file must give the same summary, cards and records, and never a name.
+async function smallFile(match, size) {
+  const names = [...new Set(Object.values(match.players).map((p) => p.alias).filter((n) => n?.length > 3))],
+    text = (bytes) => require("node:zlib").gunzipSync(bytes.subarray(12)).toString("utf8"),
+    bytes = await files.pack(match, false),
+    back = await files.unpack(buffer(bytes));
+  assert(!names.some((n) => text(bytes).includes(n)), "A player name is in the small file");
+  assert(Object.values(back.players).every((p) => p.alias === undefined));
+  assert(bytes.length < 8e6 && (size < 5e6 || bytes.length < size / 12), "Small file is not small: " + bytes.length);
+  const full = await files.pack(match, true);
+  assert.deepEqual(Object.values((await files.unpack(buffer(full))).players).map((p) => p.alias), Object.values(match.players).map((p) => p.alias));
+  // Taking the names out of a small file changes nothing else.
+  assert.equal(difference((await files.unpack(buffer(await files.again(buffer(full), false)))), back), undefined);
+  const bare = { ...match, players: Object.fromEntries(Object.entries(match.players).map(([id, { alias, ...p }]) => [id, p])) },
+    own = summarize(match), other = summarize(back);
+  assert.equal(difference(own, other, "summary"), undefined);
+  assert.deepEqual([other.players.map((p) => p.score), back.totals], [own.players.map((p) => p.score), match.totals]);
+  const cards = summarize.cardsOf(match, own), again = summarize.cardsOf(back, other);
+  for (const kind of ["player", "squad"])
+    for (const id of Object.keys(kind === "player" ? match.players : match.squads))
+      assert.equal(difference(cards[kind](+id), again[kind](+id), kind + " " + id), undefined);
+  const rest = ({ tracks, ...m }) => ({ ...m, tracks: tracks.map(({ points, roll, look, ...a }) => a) });
+  assert.equal(difference(rest(bare), rest(back), "match"), undefined);
+  // Every recorded position is close to the one the player shows from the small file, and gaps stay gaps.
+  let off = 0;
+  match.tracks.forEach(({ points: p }, n) => {
+    const q = back.tracks[n].points;
+    assert.deepEqual([p[0], p.at(-6), p.length > 6], [q[0], q.at(-6), q.length > 6]);
+    for (let i = 0, j = 0; i < p.length; i += 6) {
+      while (j + 6 < q.length && q[j + 6] <= p[i]) j += 6;
+      const gap = q[j + 6] - q[j], f = gap > 0 && gap <= 500 ? (p[i] - q[j]) / gap : 0;
+      if (!f) assert(p[i] - q[j] < 1, "A sample is missing");
+      off = Math.max(off, Math.hypot(...[1, 2].map((c) => q[j + c] + (f && f * (q[j + 6 + c] - q[j + c])) - p[i + c])));
+    }
+  });
+  assert(off < 37, "Off by " + off + " cm");
+}
+const later = [
+  // Damaged, foreign and newer files end in a known message or an error, never in half a match.
+  async () => {
+    const tiny = { duration: 5000, layer: "Test_AAS_v1", sides: ["A"], teams: { A: 1 }, players: { 4: { alias: "Somebody", kit: [0, "Medic"] } },
+      events: [], tickets: [], objectives: [], objects: [], marks: [], air: [], shots: [{ ms: 5, direction: [0.12345, 1, 0] }], rides: [],
+      tracks: [{ id: 1, side: "A", points: Float32Array.from({ length: 300 }, (_, i) => (i % 6 ? (i % 6) * 10 : (i / 6) * 100)), end: 5000 }] };
+    tiny.contacts = [{ shot: tiny.shots[0] }, undefined];
+    const good = await files.pack(tiny, false), back = await files.unpack(buffer(good));
+    assert(files.is(buffer(good)) && !files.is(new ArrayBuffer(4)));
+    assert.equal(back.contacts[0].shot, back.shots[0]);
+    assert.equal(back.contacts[1], undefined);
+    assert.equal(back.contacts.length, 2);
+    assert.deepEqual(back.shots[0].direction, [0.12345, 1, 0]);
+    assert.deepEqual(back.players, { 4: { kit: [0, "Medic"] } });
+    const newer = good.slice();
+    newer[10] = 50;
+    await assert.rejects(files.unpack(buffer(newer)), /^Error: error\.newer$/);
+    for (const cut of [12, 40, good.length - 9]) await assert.rejects(files.unpack(buffer(good.slice(0, cut))));
+    await assert.rejects(files.unpack(buffer(await files.pack({ ...tiny, tracks: [{ id: 1, points: new Float32Array(0) }] }, false))));
+  },
+];
 assert.throws(() => decode(new ArrayBuffer(128)), /^Error: error\.container$/);
 // Synthetic match: enemy, friendly, self and unattributed wounds stay separate.
 {
@@ -613,7 +686,6 @@ for (const path of process.argv.slice(2)) {
   }
   // Every zone of a known layer has a place on the map.
   {
-    require("./zones.js");
     const spots = globalThis.replayZones[r.layer];
     if (r.objectives.length) assert(spots, r.layer);
     for (const z of r.objectives) assert(spots[z.name] || spots[z.name.split("_UAID_")[0]], z.name);
@@ -708,6 +780,7 @@ for (const path of process.argv.slice(2)) {
       (t) => t.points.length % 6 === 0 && t.points.every(Number.isFinite),
     ),
   );
+  later.push(() => smallFile(r, buf.byteLength));
   if (expected[r.packets]) assert.deepEqual(result, expected[r.packets]);
   const expectedDetails = {
     2372649: [939, 586, 161],
@@ -729,4 +802,10 @@ for (const path of process.argv.slice(2)) {
   assert.throws(() => decode(buf.slice(0, Math.floor(buf.byteLength / 2))));
   console.log(r.layer, r.packets, result);
 }
-console.log("PASS");
+(async () => {
+  for (const run of later) await run();
+  console.log("PASS");
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -67,9 +67,50 @@ function stopJob(message) {
   $("cancel").hidden = $("progress").hidden = true;
   $("select").hidden = false;
 }
+// Reads a recording, or makes the small file of it, without blocking the page.
+function reader(task, on) {
+  const code =
+    decodeReplay.toString() + matchFile.toString() +
+    `
+ onmessage=async({data:{file,save,names}})=>{
+ try{
+ const small=matchFile(),buffer=await file.arrayBuffer(),is=small.is(buffer),
+  read=()=>decodeReplay(buffer,n=>postMessage({progress:n}));
+ // Small files need a browser that can compress, recordings do not.
+ if((is||save)&&typeof DecompressionStream==="undefined")throw Error("error.worker");
+ if(save){
+  const bytes=is?await small.again(buffer,names):await small.pack(read(),names);
+  return postMessage({bytes},[bytes.buffer]);
+ }
+ const data=is?await small.unpack(buffer):read();
+ postMessage({data},data.tracks.map(t=>t.points.buffer))
+ }catch(err){postMessage({error:err instanceof RangeError?"error.truncated":err.name==="NotReadableError"?"error.aborted":err.message})}
+ }`;
+  const url = URL.createObjectURL(
+    new Blob([code], { type: "text/javascript" }),
+  );
+  let worker;
+  try {
+    worker = new Worker(url);
+  } catch {
+    return on({ error: "error.worker" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  worker.onerror = () => on({ error: "error.aborted" });
+  // Anything that is not one of our codes is a decoding fault.
+  worker.onmessage = ({ data }) =>
+    on(data.error && !/^error\.\w+$/.test(data.error) ? { error: "error.damaged" } : data);
+  worker.postMessage(task);
+  return worker;
+}
+// The file of the open match. The small file is made from it again.
+let source;
 function load(file) {
   if (!file) return;
   playing = false;
+  source = null;
+  stopShare();
   match = null;
   $("altitude").actor = null;
   $("altitude").onclick = null;
@@ -81,7 +122,7 @@ function load(file) {
   $("home").hidden = false;
   stopJob();
   if (
-    !/\.replay$/i.test(file.name) ||
+    !/\.(open)?replay$/i.test(file.name) ||
     file.size > 1024 ** 3 ||
     file.size < 64
   )
@@ -90,45 +131,83 @@ function load(file) {
   $("select").hidden = true;
   $("progress").value = 0;
   status("status.checking");
-  const code =
-    decodeReplay.toString() +
-    `
- onmessage=async e=>{
- try{
- const data=decodeReplay(await e.data.arrayBuffer(),n=>postMessage({progress:n}));
- postMessage({data},data.tracks.map(t=>t.points.buffer))
- }catch(err){postMessage({error:err instanceof RangeError?"error.truncated":err.message})}
- }`;
-  const url = URL.createObjectURL(
-    new Blob([code], { type: "text/javascript" }),
-  );
-  try {
-    job = new Worker(url);
-  } catch {
-    return stopJob("error.worker");
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-  const worker = job;
-  worker.onerror = () => {
-    if (job === worker)
-      stopJob("error.aborted");
-  };
-  worker.onmessage = ({ data }) => {
-    if (job !== worker) return;
-    // Anything that is not one of our codes is a decoding fault.
-    if (data.error)
-      return stopJob(/^error\.\w+$/.test(data.error) ? data.error : "error.damaged");
-    if (data.data) {
+  const worker = reader({ file }, ({ error, data, progress }) => {
+    if (worker && job !== worker) return;
+    if (error) return stopJob(error);
+    if (data) {
       stopJob();
-      start(data.data);
-      return;
+      source = file;
+      try {
+        return start(data);
+      } catch (e) {
+        // A small file can be put together by hand, so it may lack what the player needs.
+        console.error(e);
+        match = source = null;
+        $("viewer").hidden = true;
+        $("home").hidden = false;
+        return status("error.damaged");
+      }
     }
-    $("progress").value = data.progress;
-    status("status.reading", { p: pct(Math.floor(data.progress * 100) / 100) });
-  };
-  worker.postMessage(file);
+    $("progress").value = progress;
+    status("status.reading", { p: pct(Math.floor(progress * 100) / 100) });
+  });
+  job = worker;
 }
+// The sample is a script, because the page is not allowed to open connections.
+$("sample").onclick = () => {
+  const script = make("script"),
+    done = (key) => {
+      script.remove();
+      $("sample").disabled = false;
+      if (statusNow[0] === "status.sample") status(key);
+      else return true;
+    };
+  script.src = "assets/sample.js";
+  script.onerror = () => done("error.sample");
+  script.onload = () => {
+    const text = window.replaySample;
+    delete window.replaySample;
+    // Another file was opened in the meantime.
+    if (done()) return;
+    load(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], "sample.openreplay"));
+  };
+  $("sample").disabled = true;
+  status("status.sample");
+  document.head.append(script);
+};
+let sharing;
+function stopShare(key, values) {
+  sharing?.terminate();
+  sharing = null;
+  $("shareProgress").hidden = true;
+  $("shareSave").disabled = false;
+  $("shareNote").textContent = key ? say(key, values) : "";
+}
+$("shareOpen").onclick = () => {
+  if (!sharing) stopShare();
+  $("shareNames").checked = false;
+  $("shareNames").disabled = nameless();
+  $("share").showModal();
+};
+$("share").onclose = () => sharing && stopShare();
+$("shareNames").onchange = () => stopShare();
+$("shareSave").onclick = () => {
+  const names = $("shareNames").checked,
+    name = fileStem() + ".openreplay";
+  stopShare("share.working");
+  $("shareSave").disabled = true;
+  $("shareProgress").hidden = false;
+  $("shareProgress").value = 0;
+  sharing = reader({ file: source, save: true, names }, ({ error, bytes, progress }) => {
+    if (error) return stopShare(error);
+    if (!bytes) return ($("shareProgress").value = progress);
+    download(new Blob([bytes], { type: "application/octet-stream" }), name);
+    stopShare(names ? "share.doneNames" : "share.done", { size: fmt(bytes.length / 1e6, 1) });
+  });
+};
+$("recordOpen").onclick = () => $("record").showModal();
+for (const button of document.querySelectorAll("dialog .close")) button.onclick = () => button.closest("dialog").close();
+const nameless = () => !Object.values(match.players).some((p) => p.alias);
 for (const id of ["open", "select"]) $(id).onclick = () => $("file").click();
 $("cancel").onclick = () => stopJob();
 $("file").onchange = (e) => {
@@ -150,6 +229,13 @@ function start(data) {
   layers(false);
   match = data;
   $("names").checked = false;
+  // A small file usually comes without names.
+  for (const id of ["names", "cardNames"]) {
+    $(id).disabled = nameless();
+    $(id).parentElement.title = $(id).disabled ? say("share.noNames") : "";
+    if ($(id).disabled) $(id).parentElement.dataset.i18nTitle = "share.noNames";
+    else delete $(id).parentElement.dataset.i18nTitle;
+  }
   chooseMap();
   $("search").value = "";
   peopleView("roster");
@@ -881,7 +967,7 @@ addEventListener("change", (e) => {
 window.onkeydown = (e) => {
   if (e.key === "Tab") mouseFocus = false;
   const { tagName, id } = e.target;
-  if (!match || $("guide").open || $("card").open || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
+  if (!match || document.querySelector("dialog[open]") || tagName === "SELECT" || (tagName === "INPUT" && id !== "seek")) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space" && !mouseFocus && ["BUTTON", "SUMMARY"].includes(tagName)) return;
   if (id === "seek" && e.key.startsWith("Arrow")) e.preventDefault();
@@ -3300,6 +3386,14 @@ $("cardMap").onclick = (e) => {
 // picture is then painted again without them.
 let plain = false;
 const usable = (image) => !plain || image.own;
+function download(blob, name) {
+  const link = make("a"),
+    url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 async function savePicture(name, width, height, scale, draw) {
   for (plain of [false, true]) {
     const canvas = document.createElement("canvas");
@@ -3314,12 +3408,7 @@ async function savePicture(name, width, height, scale, draw) {
       plain = false;
       const blob = await ready;
       if (!blob) return "error.picture";
-      const link = make("a"),
-        url = URL.createObjectURL(blob);
-      link.href = url;
-      link.download = name + ".png";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      download(blob, name + ".png");
       return $("names").checked ? (bare ? "saved.bareNames" : "saved.names") : bare ? "saved.bare" : "saved.done";
     } catch (e) {
       plain = false;

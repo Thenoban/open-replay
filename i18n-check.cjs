@@ -28,7 +28,7 @@ for (const code of codes) {
 }
 
 // Texts used by the page and the player.
-const html = read("index.html"), js = read("player.js"), decoder = read("decoder.js"), used = new Set();
+const html = read("index.html"), js = read("player.js"), decoder = read("decoder.js") + read("pack.js"), used = new Set();
 for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="([^"]+)"/g)) used.add(key);
 // Any quoted "family.name" in the player is a text, however it reaches say().
 const groups = new Set(base.map((k) => k.split(".")[0]));
