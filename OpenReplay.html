@@ -152,8 +152,15 @@ dialog ol { margin: 0; padding-left: 20px; }
 dialog li { margin: 0 0 8px; }
 dialog .soft { color: var(--soft); }
 dialog .foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 14px; margin-top: 20px; }
-#shareNote { flex: 1 1 200px; }
-#shareNote:empty { display: none; }
+:is(#shareNote, #momentNote) { flex: 1 1 200px; }
+:is(#shareNote, #momentNote):empty { display: none; }
+#moment { width: min(760px, 94vw); }
+#momentView { display: block; width: 100%; aspect-ratio: 16 / 9; background: #15191b; border-radius: 6px; }
+#momentRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 14px; }
+#momentRow div { display: flex; align-items: center; gap: 8px; }
+#momentClock { min-width: 58px; text-align: center; font: 600 20px var(--din); font-variant-numeric: tabular-nums; }
+#momentLink { width: 100%; padding: 8px 11px; border-radius: 6px; background: var(--ground); border: 1px solid var(--line); }
+#momentLink[hidden] { display: none; }
 #closeHelp, dialog .close { float: right; font-size: 22px; line-height: 1; padding: 6px 10px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; margin: 18px 0; }
 dt { color: var(--soft); }
@@ -413,7 +420,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   /* With a selected soldier the map is low. Two rows leave room for the name below them. */
   #tools { grid-template-columns: repeat(6, 19px); }
   #tools button { width: auto; grid-column: span 2; }
-  #tools :is(#saveMap, #fit) { grid-column: span 3; }
+  #tools :is(#momentOpen, #fit) { grid-column: span 3; }
   #follow { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #follow::before { content: "×"; float: right; margin-left: 10px; color: var(--soft); }
   #follow::after { content: none; }
@@ -428,6 +435,11 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   #server { display: none; }
   #keyMoments { height: 22px; }
   #keyMoments .zone, #keyMoments .second { display: none; }
+}
+/* On a low screen the map and the lists give way, so that the play button stays in view. */
+@media (max-width: 900px) and (max-height: 700px) {
+  body:not(.wide) #viewer { grid-template-rows: minmax(110px, 1fr) minmax(150px, 42%) auto; }
+  body:not(.wide):has(#info:not([hidden])) #viewer { grid-template-rows: minmax(150px, 1fr) minmax(150px, 48%) auto; }
 }
 @media (max-width: 520px) {
   .brand span, #shareOpen span { display: none; }
@@ -489,6 +501,31 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
         <progress hidden id="shareProgress" max="1"></progress>
         <span id="shareNote" role="status"></span>
         <button id="shareSave" class="primary" data-i18n="share.save"></button>
+      </div>
+    </dialog>
+    <dialog id="moment" aria-labelledby="momentTitle">
+      <button class="quiet close" data-i18n-label="ui.close">×</button>
+      <h2 id="momentTitle" data-i18n="moment.title"></h2>
+      <canvas id="momentView"></canvas>
+      <div id="momentRow">
+        <div>
+          <button id="momentBack" class="busy" data-i18n-title="moment.back" data-i18n-label="moment.back">−5</button>
+          <output id="momentClock"></output>
+          <button id="momentNext" class="busy" data-i18n-title="moment.next" data-i18n-label="moment.next">+5</button>
+        </div>
+        <label><span data-i18n="moment.length"></span> <select id="clipLength" class="busy"></select></label>
+        <label><span data-i18n="play.speed"></span> <select id="clipSpeed" class="busy"></select></label>
+        <label><input type="checkbox" id="momentNames" /> <span data-i18n="layers.names"></span></label>
+      </div>
+      <p class="soft" id="clipRange"></p>
+      <input id="momentLink" type="text" readonly hidden data-i18n-label="moment.link" />
+      <div class="foot">
+        <progress hidden id="clipProgress" max="1"></progress>
+        <span id="momentNote" role="status"></span>
+        <button hidden id="clipCancel" data-i18n="home.cancel"></button>
+        <button hidden id="copyLink" class="busy" data-i18n="moment.link"></button>
+        <button id="saveMap" class="busy" data-i18n="moment.picture"></button>
+        <button id="clipSave" class="primary busy" data-i18n="moment.film"></button>
       </div>
     </dialog>
     <dialog id="record" aria-labelledby="recordTitle">
@@ -574,7 +611,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
           <button id="wide" data-i18n-title="map.panel" data-i18n-label="map.panel"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M11.5 3v12"/></svg></button>
           <button id="plus" data-i18n-title="map.in" data-i18n-label="map.in">+</button>
           <button id="minus" data-i18n-title="map.out" data-i18n-label="map.out">−</button>
-          <button id="saveMap" data-i18n-title="map.save" data-i18n-label="map.save"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5h3L6.5 3h5L13 5.5h3v9H2z"/><circle cx="9" cy="9.7" r="2.8"/></svg></button>
+          <button id="momentOpen" data-i18n-title="moment.title" data-i18n-label="moment.title"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5h3L6.5 3h5L13 5.5h3v9H2z"/><circle cx="9" cy="9.7" r="2.8"/></svg></button>
           <button id="fit" data-i18n-title="map.fit" data-i18n-label="map.fit"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button>
         </div>
         <div id="notice" role="status" hidden></div>
@@ -1121,7 +1158,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "UAV",
   "blow.left": "({hp} HP left)",
   "blow.burning": "Burning {n} s",
-  "map.save": "Save the map as a picture",
   "saved.done": "Picture saved. Player names are hidden.",
   "saved.names": "Picture saved. It shows player names.",
   "saved.bare": "Picture saved without the game's map and icons. Those can only be saved on the website.",
@@ -1187,6 +1223,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "record.share": "One recording is enough for everyone: open it here and choose “Share match”.",
   "record.inside": "or in its Saved subfolder.",
   "record.commands": "start and stop a recording by hand. They need the admin access level Demos.",
+  "moment.title": "Share this moment",
+  "moment.preview": "Preview",
+  "moment.back": "5 seconds back",
+  "moment.next": "5 seconds forward",
+  "moment.length": "Length",
+  "moment.seconds": "{n} s",
+  "moment.minutes": "{n} min",
+  "moment.range": "{from}–{to} of the match, a video of {n} s. If you follow a soldier, the video follows them too.",
+  "moment.picture": "Download picture",
+  "moment.film": "Download video",
+  "moment.link": "Copy link",
+  "moment.working": "Making the video…",
+  "moment.done": "Video downloaded, {size} MB. Player names are hidden.",
+  "moment.doneNames": "Video downloaded, {size} MB. Player names are visible.",
+  "moment.bare": "The game’s map and icons can only be saved on the website, the video goes without them.",
+  "moment.copied": "Link copied. It opens the sample match at this moment.",
+  "moment.copy": "Select and copy the link. It opens the sample match at this moment.",
+  "error.film": "The video could not be made. Try a shorter one.",
+  "error.noFilm": "This browser cannot make videos. Use a current Chrome or Edge.",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).tr = {
@@ -1567,7 +1622,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "İHA",
   "blow.left": "({hp} HP kaldı)",
   "blow.burning": "Yanma {n} sn",
-  "map.save": "Haritayı resim olarak indir",
   "saved.done": "Resim indirildi. Oyuncu adları gizli.",
   "saved.names": "Resim indirildi. Oyuncu adları görünüyor.",
   "saved.bare": "Resim, oyunun harita ve simgeleri olmadan indirildi. Bunlar yalnız sitede kaydedilebilir.",
@@ -1633,6 +1687,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "record.share": "Herkes için tek kayıt yeter: kaydı burada aç ve “Maçı paylaş”ı seç.",
   "record.inside": "ya da içindeki Saved klasöründedir.",
   "record.commands": "kaydı elle başlatır ve durdurur. Demos yönetici yetkisi ister.",
+  "moment.title": "Bu anı paylaş",
+  "moment.preview": "Önizleme",
+  "moment.back": "5 saniye geri",
+  "moment.next": "5 saniye ileri",
+  "moment.length": "Süre",
+  "moment.seconds": "{n} sn",
+  "moment.minutes": "{n} dk",
+  "moment.range": "Maçın {from}–{to} arası, {n} saniyelik video. Bir askeri takip ediyorsan video da onu takip eder.",
+  "moment.picture": "Resmi indir",
+  "moment.film": "Videoyu indir",
+  "moment.link": "Bağlantıyı kopyala",
+  "moment.working": "Video hazırlanıyor…",
+  "moment.done": "Video indirildi, {size} MB. Oyuncu adları gizli.",
+  "moment.doneNames": "Video indirildi, {size} MB. Oyuncu adları görünüyor.",
+  "moment.bare": "Oyunun harita ve simgeleri yalnız sitede kaydedilebilir, videoda yoklar.",
+  "moment.copied": "Bağlantı kopyalandı. Açan kişi örnek maçta bu ana gelir.",
+  "moment.copy": "Bağlantıyı seçip kopyala. Açan kişi örnek maçta bu ana gelir.",
+  "error.film": "Video hazırlanamadı. Daha kısa bir süreyle yeniden dene.",
+  "error.noFilm": "Bu tarayıcı video hazırlayamıyor. Güncel bir Chrome ya da Edge kullan.",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).de = {
@@ -2013,7 +2086,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "UAV",
   "blow.left": "(noch {hp} HP)",
   "blow.burning": "Brand {n} s",
-  "map.save": "Karte als Bild speichern",
   "saved.done": "Bild gespeichert. Spielernamen sind verborgen.",
   "saved.names": "Bild gespeichert. Es zeigt Spielernamen.",
   "saved.bare": "Bild ohne Karte und Symbole des Spiels gespeichert. Diese lassen sich nur auf der Website speichern.",
@@ -2079,6 +2151,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "record.share": "Eine Aufnahme reicht für alle: Öffne sie hier und wähle „Match teilen“.",
   "record.inside": "oder im Unterordner Saved.",
   "record.commands": "starten und beenden eine Aufnahme von Hand. Dafür ist das Adminrecht Demos nötig.",
+  "moment.title": "Diesen Moment teilen",
+  "moment.preview": "Vorschau",
+  "moment.back": "5 Sekunden zurück",
+  "moment.next": "5 Sekunden vor",
+  "moment.length": "Dauer",
+  "moment.seconds": "{n} s",
+  "moment.minutes": "{n} min",
+  "moment.range": "{from}–{to} im Match, ein Video von {n} s. Folgst du einem Soldaten, folgt ihm auch das Video.",
+  "moment.picture": "Bild speichern",
+  "moment.film": "Video speichern",
+  "moment.link": "Link kopieren",
+  "moment.working": "Video wird erstellt…",
+  "moment.done": "Video gespeichert, {size} MB. Spielernamen sind verborgen.",
+  "moment.doneNames": "Video gespeichert, {size} MB. Spielernamen sind sichtbar.",
+  "moment.bare": "Karte und Symbole des Spiels lassen sich nur auf der Website speichern, im Video fehlen sie.",
+  "moment.copied": "Link kopiert. Er öffnet das Beispielmatch an dieser Stelle.",
+  "moment.copy": "Link markieren und kopieren. Er öffnet das Beispielmatch an dieser Stelle.",
+  "error.film": "Das Video konnte nicht erstellt werden. Versuche es mit einem kürzeren.",
+  "error.noFilm": "Dieser Browser kann keine Videos erstellen. Nimm ein aktuelles Chrome oder Edge.",
 };
 </script>
     <script>(globalThis.replayLanguages ??= {}).ru = {
@@ -2459,7 +2550,6 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "loose.uav": "БПЛА",
   "blow.left": "(осталось {hp} HP)",
   "blow.burning": "Горение {n} с",
-  "map.save": "Сохранить карту как картинку",
   "saved.done": "Картинка сохранена. Имена игроков скрыты.",
   "saved.names": "Картинка сохранена. На ней видны имена игроков.",
   "saved.bare": "Картинка сохранена без карты и значков игры. Их можно сохранить только на сайте.",
@@ -2525,6 +2615,25 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   "record.share": "Одной записи хватит всем: откройте её здесь и выберите «Поделиться матчем».",
   "record.inside": "или в её подпапке Saved.",
   "record.commands": "запускают и останавливают запись вручную. Нужно право администратора Demos.",
+  "moment.title": "Поделиться моментом",
+  "moment.preview": "Предпросмотр",
+  "moment.back": "На 5 секунд назад",
+  "moment.next": "На 5 секунд вперёд",
+  "moment.length": "Длительность",
+  "moment.seconds": "{n} с",
+  "moment.minutes": "{n} мин",
+  "moment.range": "{from}–{to} матча, видео на {n} с. Если вы следите за солдатом, видео тоже следит за ним.",
+  "moment.picture": "Скачать картинку",
+  "moment.film": "Скачать видео",
+  "moment.link": "Скопировать ссылку",
+  "moment.working": "Видео готовится…",
+  "moment.done": "Видео скачано, {size} МБ. Имена игроков скрыты.",
+  "moment.doneNames": "Видео скачано, {size} МБ. Имена игроков видны.",
+  "moment.bare": "Карту и значки игры можно сохранить только на сайте, в видео их нет.",
+  "moment.copied": "Ссылка скопирована. Она открывает пример матча на этом моменте.",
+  "moment.copy": "Выделите и скопируйте ссылку. Она открывает пример матча на этом моменте.",
+  "error.film": "Не удалось сделать видео. Попробуйте отрезок короче.",
+  "error.noFilm": "Этот браузер не умеет делать видео. Откройте страницу в свежем Chrome или Edge.",
 };
 </script>
     <script>// Texts live in lang/*.js. This file picks a language and fills the page.
@@ -5729,6 +5838,77 @@ globalThis.replayZones = {
 };
 </script>
     <script>"use strict";
+// Writes H.264 frames into an MP4 file: one picture track, no sound. The index comes first,
+// so the film starts before it is fully loaded. Every frame lasts equally long.
+function mp4({ width, height, rate, config, color, frames }) {
+  const u16 = (...list) => list.flatMap((n) => [(n >> 8) & 255, n & 255]),
+    u32 = (...list) => list.flatMap((n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]),
+    text = (s) => [...s].map((c) => c.charCodeAt(0)),
+    none = (n) => Array(n).fill(0),
+    join = (parts) => {
+      const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) {
+        all.set(p, at);
+        at += p.length;
+      }
+      return all;
+    },
+    box = (name, ...parts) => {
+      const body = join(parts);
+      return join([u32(body.length + 8), text(name), body]);
+    };
+  const step = 1000,
+    scale = rate * step,
+    length = frames.length * step,
+    matrix = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000),
+    // The numbers of the standard for the color spaces a browser names.
+    kinds = { bt709: 1, bt470bg: 5, smpte170m: 6, "iec61966-2-1": 13, bt2020: 9, "bt2020-ncl": 9, rgb: 0 },
+    kind = (name) => kinds[name] ?? 2,
+    keys = frames.flatMap((f, i) => (f.key ? [i + 1] : []));
+  const avc1 = box(
+    "avc1",
+    none(6), u16(1), none(16), u16(width, height), u32(0x480000, 0x480000, 0), u16(1), none(32), u16(24, 0xffff),
+    box("avcC", config),
+    ...(color ? [box("colr", text("nclx"), u16(kind(color.primaries), kind(color.transfer), kind(color.matrix)), [color.fullRange ? 128 : 0])] : []),
+  );
+  const index = (offset) =>
+    box(
+      "moov",
+      box("mvhd", u32(0, 0, 0, scale, length, 0x10000), u16(0x100), none(10), matrix, none(24), u32(2)),
+      box(
+        "trak",
+        box("tkhd", u32(3, 0, 0, 1, 0, length), none(16), matrix, u32(width << 16, height << 16)),
+        box(
+          "mdia",
+          box("mdhd", u32(0, 0, 0, scale, length), u16(0x55c4, 0)),
+          box("hdlr", u32(0, 0), text("vide"), none(12), text("Open Replay"), [0]),
+          box(
+            "minf",
+            box("vmhd", u32(1, 0, 0)),
+            box("dinf", box("dref", u32(0, 1), box("url ", u32(1)))),
+            box(
+              "stbl",
+              box("stsd", u32(0, 1), avc1),
+              box("stts", u32(0, 1, frames.length, step)),
+              box("stss", u32(0, keys.length), u32(...keys)),
+              box("stsc", u32(0, 1, 1, frames.length, 1)),
+              box("stsz", u32(0, 0, frames.length), u32(...frames.map((f) => f.data.length))),
+              box("stco", u32(0, 1, offset)),
+            ),
+          ),
+        ),
+      ),
+    );
+  const type = box("ftyp", text("isom"), u32(512), text("isomiso2avc1mp41")),
+    size = frames.reduce((n, f) => n + f.data.length, 0),
+    // The offset has a fixed width, so a first draft tells how long the index is.
+    start = type.length + index(0).length + 8;
+  return new Blob([type, index(start), new Uint8Array([...u32(size + 8), ...text("mdat")]), ...frames.map((f) => f.data)], { type: "video/mp4" });
+}
+if (typeof module !== "undefined") module.exports = mp4;
+</script>
+    <script>"use strict";
 const $ = (id) => document.getElementById(id),
   map = $("map");
 // A saved picture is painted into another canvas for a moment.
@@ -5835,10 +6015,16 @@ function reader(task, on) {
   return worker;
 }
 // The file of the open match. The small file is made from it again.
-let source;
-function load(file) {
+let source,
+  sampleOpen = false;
+function load(file, sample = false) {
   if (!file) return;
   playing = false;
+  sampleOpen = sample;
+  stopFilm();
+  $("moment").close();
+  // A link to the sample must not bring it back after a reload.
+  if (!sample && location.hash) dropAddress(location.search);
   source = null;
   stopShare();
   match = null;
@@ -5868,7 +6054,8 @@ function load(file) {
       stopJob();
       source = file;
       try {
-        return start(data);
+        start(data);
+        return sample && land();
       } catch (e) {
         // A small file can be put together by hand, so it may lack what the player needs.
         console.error(e);
@@ -5882,6 +6069,11 @@ function load(file) {
     status("status.reading", { p: pct(Math.floor(progress * 100) / 100) });
   });
   job = worker;
+}
+function dropAddress(rest = "") {
+  try {
+    history.replaceState(null, "", location.pathname + rest);
+  } catch {}
 }
 // The sample is a script, because the page is not allowed to open connections.
 $("sample").onclick = () => {
@@ -5899,7 +6091,7 @@ $("sample").onclick = () => {
     delete window.replaySample;
     // Another file was opened in the meantime.
     if (done()) return;
-    load(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], "sample.openreplay"));
+    load(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], "sample.openreplay"), true);
   };
   $("sample").disabled = true;
   status("status.sample");
@@ -5960,7 +6152,7 @@ function start(data) {
   match = data;
   $("names").checked = false;
   // A small file usually comes without names.
-  for (const id of ["names", "cardNames"]) {
+  for (const id of ["names", "cardNames", "momentNames"]) {
     $(id).disabled = nameless();
     $(id).parentElement.title = $(id).disabled ? say("share.noNames") : "";
     if ($(id).disabled) $(id).parentElement.dataset.i18nTitle = "share.noNames";
@@ -9154,52 +9346,6 @@ function signature(c, w, y) {
   c.fillText("Open Replay, thenoban.github.io/open-replay", w, y);
   c.textAlign = "left";
 }
-$("saveMap").onclick = async () => {
-  const w = width,
-    h = height;
-  notice(await savePicture(fileStem() + "-" + clock(time).replace(":", "-"), w, h + 76, Math.max(2, devicePixelRatio || 1), (c) => {
-    c.fillStyle = INK.panel;
-    c.fillRect(0, 0, w, h + 76);
-    c.fillStyle = INK.text;
-    c.font = "600 20px " + DIN;
-    c.fillText(clock(time), 14, 29);
-    let x = 14 + c.measureText(clock(time)).width + 22;
-    match.sides.forEach((side, i) => {
-      const text = side + "  " + (at(overview.tickets[side]) ?? "–");
-      c.fillStyle = colors[i % 4];
-      c.fillRect(x, 15, 5, 17);
-      c.fillStyle = INK.text;
-      c.fillText(text, x + 12, 29);
-      x += 12 + c.measureText(text).width + 22;
-    });
-    c.font = "16px " + DIN;
-    c.fillStyle = INK.soft;
-    if (x + c.measureText($("layer").textContent).width < w - 14) c.fillText($("layer").textContent, x, 29);
-    c.save();
-    c.translate(0, 44);
-    c.beginPath();
-    c.rect(0, 0, w, h);
-    c.clip();
-    const screen = ctx;
-    ctx = c;
-    try {
-      paint();
-    } finally {
-      ctx = screen;
-    }
-    // Painting starts with a cleared canvas, so the ground goes underneath afterwards.
-    c.globalCompositeOperation = "destination-over";
-    c.fillStyle = "#15191b";
-    c.fillRect(0, 0, w, h);
-    c.restore();
-    const long = $("scale").offsetWidth;
-    c.fillStyle = INK.text;
-    c.fillRect(14, h + 59, long, 2);
-    c.font = "14px " + DIN;
-    c.fillText($("scale").textContent, 14, h + 74 - 20);
-    if (w > 480) signature(c, w - 14, h + 64);
-  }));
-};
 // The shared picture names only the card's own player or members, nobody they met.
 function cardPicture(c) {
   const W = 1200,
@@ -9345,15 +9491,359 @@ for (const code of languages())
 $("language").onchange = (e) => {
   savedLanguage.set(e.target.value);
   // Drop ?lang= so that a reload keeps this choice.
-  try {
-    history.replaceState(null, "", location.pathname);
-  } catch {}
+  dropAddress();
   useLanguage(e.target.value);
 };
 $("legendPanel").open = matchMedia("(min-width: 1400px) and (min-height: 850px)").matches;
 useLanguage(
   pickLanguage(new URLSearchParams(location.search).get("lang"), savedLanguage.get(), navigator.languages),
 );
+</script>
+    <script>"use strict";
+// Shares the moment on the map as a picture, as a short film or, in the sample match, as a link.
+const FILM = { width: 1280, height: 720, rate: 30, longest: 60000, bits: 72e6, best: 4e6 },
+  SITE = "https://thenoban.github.io/open-replay/";
+// What the map showed when the dialog was opened, and the instant chosen since then.
+let shown,
+  moment,
+  filming;
+
+// Paints the map of a view with a line above and below it. The player itself is put back
+// before anything else runs.
+function mapPicture(c, view, w, h) {
+  const kept = [ctx, width, height, time, panX, panY, zoom, match.fit, selected, focusEvent],
+    k = Math.min(w / view.width, h / view.height);
+  try {
+    [width, height, time, panX, panY] = [w, h, view.time, view.panX, view.panY];
+    [zoom, match.fit, selected, focusEvent] = [view.zoom * k, view.fit * k, view.selected, view.focusEvent];
+    c.fillStyle = INK.panel;
+    c.fillRect(0, 0, w, h + 76);
+    c.fillStyle = INK.text;
+    c.font = "600 20px " + DIN;
+    c.fillText(clock(time), 14, 29);
+    let x = 14 + c.measureText(clock(time)).width + 22;
+    match.sides.forEach((side, i) => {
+      const text = side + "  " + (at(overview.tickets[side]) ?? "–");
+      c.fillStyle = colors[i % 4];
+      c.fillRect(x, 15, 5, 17);
+      c.fillStyle = INK.text;
+      c.fillText(text, x + 12, 29);
+      x += 12 + c.measureText(text).width + 22;
+    });
+    c.font = "16px " + DIN;
+    c.fillStyle = INK.soft;
+    if (x + c.measureText($("layer").textContent).width < w - 14) c.fillText($("layer").textContent, x, 29);
+    c.save();
+    try {
+      c.translate(0, 44);
+      c.beginPath();
+      c.rect(0, 0, w, h);
+      c.clip();
+      ctx = c;
+      paint();
+      // Painting starts with a cleared canvas, so the ground goes underneath afterwards.
+      c.globalCompositeOperation = "destination-over";
+      c.fillStyle = "#15191b";
+      c.fillRect(0, 0, w, h);
+    } finally {
+      c.restore();
+    }
+    const long = parseFloat($("scale").style.width);
+    c.fillStyle = INK.text;
+    c.fillRect(14, h + 59, long, 2);
+    c.font = "14px " + DIN;
+    c.fillText($("scale").textContent, 14, h + 54);
+    if (w > 480) signature(c, w - 14, h + 64);
+    // The camera stays with the followed soldier, also after the soldier is gone.
+    Object.assign(view, { panX, panY, selected });
+  } finally {
+    [ctx, width, height, time, panX, panY, zoom, match.fit, selected, focusEvent] = kept;
+  }
+}
+
+// The preview is the film's own canvas, so it shows exactly what the film will show.
+let bare = false;
+function filmCanvas() {
+  const canvas = make("canvas");
+  canvas.id = "momentView";
+  canvas.width = FILM.width;
+  canvas.height = FILM.height;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", say("moment.preview"));
+  canvas.getContext("2d").scale(4 / 3, 4 / 3);
+  $("momentView").replaceWith(canvas);
+}
+function filmFrame(view) {
+  plain = bare;
+  try {
+    mapPicture($("momentView").getContext("2d"), view, 960, 464);
+  } finally {
+    plain = false;
+  }
+}
+// A page opened from disk may not save the game's pictures. Then the film goes without them.
+function clean(test) {
+  try {
+    return test();
+  } catch (e) {
+    if (bare || e.name !== "SecurityError") throw e;
+    bare = true;
+    filmCanvas();
+  }
+}
+function preview(first) {
+  const draw = () => {
+    filmFrame({ ...shown, time: moment });
+    // Reading the canvas often would make it slow, and what may be saved does not change.
+    if (first) $("momentView").getContext("2d").getImageData(0, 0, 1, 1);
+    return true;
+  };
+  clean(draw) || draw();
+  paint();
+  $("momentClock").textContent = clock(moment);
+  $("momentBack").disabled = moment <= 0;
+  $("momentNext").disabled = moment >= match.duration;
+  const [from, to, pace] = filmSpan();
+  $("clipRange").textContent = say("moment.range", { from: clock(from), to: clock(to), n: fmt(Math.max(1, Math.round((to - from) / pace / 1000))) });
+}
+// A film near the end of the match starts earlier instead of getting shorter.
+function filmSpan() {
+  const long = Math.min(Number($("clipLength").value), match.duration),
+    from = Math.min(moment, match.duration - long);
+  return [from, from + long, Number($("clipSpeed").value)];
+}
+// Long stretches need a higher speed, because a film lasts a minute at most.
+function filmSpeeds() {
+  const long = Number($("clipLength").value);
+  for (const option of $("clipSpeed").options) option.disabled = long / Number(option.value) > FILM.longest;
+  if ($("clipSpeed").selectedOptions[0]?.disabled) $("clipSpeed").value = [...$("clipSpeed").options].find((o) => !o.disabled).value;
+}
+function momentNote(key, values) {
+  $("momentNote").textContent = key ? say(key, values) : "";
+}
+$("momentOpen").onclick = () => {
+  shown = { time, panX, panY, zoom, fit: match.fit, width, height, selected, focusEvent, playing };
+  moment = time;
+  playing = false;
+  bare = false;
+  const chosen = [$("clipLength").value || "20000", $("clipSpeed").value || "1"];
+  $("clipLength").replaceChildren(...[10, 20, 30, 60, 120, 300].map((s) =>
+    new Option(s < 60 ? say("moment.seconds", { n: s }) : say("moment.minutes", { n: s / 60 }), s * 1000)));
+  $("clipSpeed").replaceChildren(...[1, 2, 4, 8].map((n) => new Option(n + "×", n)));
+  [$("clipLength").value, $("clipSpeed").value] = chosen;
+  $("momentNames").checked = $("names").checked;
+  $("copyLink").hidden = !sampleOpen;
+  $("momentLink").hidden = true;
+  stopFilm();
+  filmCanvas();
+  filmSpeeds();
+  preview(true);
+  $("clipSave").disabled = typeof VideoEncoder === "undefined";
+  if ($("clipSave").disabled) momentNote("error.noFilm");
+  $("moment").showModal();
+};
+$("moment").onclose = () => {
+  stopFilm();
+  if (!match || !shown) return;
+  playing = shown.playing;
+  shown = null;
+  last = performance.now();
+  paint();
+};
+for (const [id, by] of [["momentBack", -5000], ["momentNext", 5000]])
+  $(id).onclick = () => {
+    moment = Math.min(match.duration, Math.max(0, moment + by));
+    $("momentLink").hidden = true;
+    momentNote();
+    preview();
+  };
+$("clipLength").onchange = $("clipSpeed").onchange = () => {
+  filmSpeeds();
+  momentNote();
+  preview();
+};
+$("momentNames").onchange = () => {
+  $("names").click();
+  momentNote();
+  preview();
+};
+$("saveMap").onclick = async () => {
+  const view = { ...shown, time: moment };
+  momentNote(await savePicture(fileStem() + "-" + clock(moment).replace(":", "-"), view.width, view.height + 76, Math.max(2, devicePixelRatio || 1), (c) =>
+    mapPicture(c, { ...view }, view.width, view.height)));
+  paint();
+};
+
+function stopFilm() {
+  if (filming) filming.stopped = true;
+  filming = null;
+  $("clipProgress").hidden = $("clipCancel").hidden = true;
+  for (const el of $("moment").querySelectorAll(".busy")) el.disabled = false;
+  $("momentNames").disabled = !match || nameless();
+  momentNote();
+}
+// Lets the page answer between two frames. A timer would nearly stop in a hidden tab.
+const pause = () =>
+  new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => (port1.close(), done());
+    port2.postMessage(0);
+  });
+async function encode(setup, count, draw, job) {
+  const frames = [];
+  let config, color, failed;
+  const encoder = new VideoEncoder({
+    output(chunk, meta) {
+      if (meta?.decoderConfig?.description) {
+        const d = meta.decoderConfig.description;
+        config = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice() : new Uint8Array(d).slice();
+        color = meta.decoderConfig.colorSpace;
+      }
+      // The file has no place for frames that arrive in another order than they are shown.
+      if (chunk.timestamp <= frames.at(-1)?.at) failed ??= Error("Frame order");
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      frames.push({ data, key: chunk.type === "key", at: chunk.timestamp });
+    },
+    error: (e) => (failed ??= e),
+  });
+  try {
+    encoder.configure(setup);
+    for (let i = 0; i < count; i++) {
+      const frame = draw(i, { timestamp: Math.round((i * 1e6) / FILM.rate), duration: Math.round(1e6 / FILM.rate) });
+      encoder.encode(frame, { keyFrame: i % (2 * FILM.rate) === 0 });
+      frame.close();
+      $("clipProgress").value = (i + 1) / count;
+      await pause();
+      while (encoder.encodeQueueSize > 8 && !failed && !job.stopped)
+        await new Promise((done) => {
+          encoder.ondequeue = done;
+          setTimeout(done, 200);
+        });
+      if (job.stopped) return;
+      if (failed) throw failed;
+    }
+    await encoder.flush();
+    if (failed) throw failed;
+    if (!config || frames.length !== count) throw Error("Frames are missing");
+    return mp4({ ...FILM, config, color, frames });
+  } finally {
+    if (encoder.state !== "closed") encoder.close();
+  }
+}
+// The game's icons load when they are first needed. Ask for those of the whole film now,
+// or they would appear in the middle of it.
+async function gatherIcons(from, to) {
+  for (let i = 0; i <= 24; i++) filmFrame({ ...shown, time: from + ((to - from) * i) / 24 });
+  const until = performance.now() + 3000;
+  while ([...sources.values()].some((image) => !image.complete) && performance.now() < until) await new Promise((done) => setTimeout(done, 30));
+}
+async function makeFilm(job) {
+  const [from, to, pace] = filmSpan(),
+    seconds = (to - from) / pace / 1000,
+    count = Math.max(1, Math.round(seconds * FILM.rate)),
+    setup = { width: FILM.width, height: FILM.height, framerate: FILM.rate, bitrate: Math.round(Math.min(FILM.best, FILM.bits / seconds)), avc: { format: "avc" } };
+  await gatherIcons(from, to);
+  let fault = Error("error.noFilm");
+  for (const codec of ["avc1.64001f", "avc1.4d001f", "avc1.42001f"]) {
+    if (job.stopped) return;
+    if (!(await VideoEncoder.isConfigSupported({ ...setup, codec })).supported) continue;
+    const view = { ...shown };
+    try {
+      return await encode({ ...setup, codec }, count, (i, stamp) => {
+        const shot = () => {
+          filmFrame(Object.assign(view, { time: from + (i * 1000 * pace) / FILM.rate }));
+          return new VideoFrame($("momentView"), stamp);
+        };
+        return clean(shot) || shot();
+      }, job);
+    } catch (e) {
+      fault = e;
+    }
+  }
+  throw fault;
+}
+$("clipSave").onclick = async () => {
+  const [from] = filmSpan(),
+    name = fileStem() + "-" + clock(from).replace(":", "-") + ".mp4",
+    names = $("names").checked;
+  stopFilm();
+  const job = (filming = {});
+  for (const el of $("moment").querySelectorAll(".busy")) el.disabled = true;
+  $("momentNames").disabled = true;
+  $("clipProgress").value = 0;
+  $("clipProgress").hidden = $("clipCancel").hidden = false;
+  momentNote("moment.working");
+  let film, fault;
+  try {
+    film = await makeFilm(job);
+  } catch (e) {
+    console.warn(e);
+    fault = e.message === "error.noFilm" ? e.message : "error.film";
+  }
+  if (job.stopped) return;
+  stopFilm();
+  preview();
+  if (!film) return momentNote(fault);
+  download(film, name);
+  momentNote(names ? "moment.doneNames" : "moment.done", { size: fmt(film.size / 1e6, 1) });
+  if (bare) $("momentNote").textContent += " " + say("moment.bare");
+};
+$("clipCancel").onclick = () => {
+  stopFilm();
+  preview();
+};
+
+// A link holds the time, the place on the map and the followed soldier, nothing about the match.
+// The mark tells a replaced sample apart, in which the same numbers would mean something else.
+const sampleMark = () => Math.round(match.duration).toString(36);
+function momentLink() {
+  const at = new URLSearchParams({ sample: sampleMark(), t: (moment / 1000).toFixed(1), x: Math.round(shown.panX), y: Math.round(shown.panY), z: (shown.zoom / shown.fit).toFixed(2) });
+  if (shown.selected) at.set("u", shown.selected.id);
+  return (/^https?:$/.test(location.protocol) ? location.origin + location.pathname : SITE) + "#" + at;
+}
+$("copyLink").onclick = async () => {
+  const field = $("momentLink");
+  field.value = momentLink();
+  field.hidden = false;
+  field.select();
+  try {
+    await navigator.clipboard.writeText(field.value);
+    momentNote("moment.copied");
+  } catch {
+    momentNote("moment.copy");
+  }
+};
+let landing;
+// Goes to the moment of the link once the sample is open.
+function land() {
+  const at = landing,
+    number = (key, low, high) => {
+      const n = Number(at.get(key));
+      return at.get(key) && Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : null;
+    };
+  landing = null;
+  if (at?.get("sample") !== sampleMark()) return;
+  const t = number("t", 0, match.duration / 1000),
+    x = number("x", heat.left, heat.left + heat.side),
+    y = number("y", heat.top, heat.top + heat.side),
+    z = number("z", 0.5, 96);
+  if (t != null) time = t * 1000;
+  if (x != null && y != null && z != null) [panX, panY, zoom] = [x, y, z * match.fit];
+  selected = tracks.get(number("u", 0, Infinity)) || null;
+  last = performance.now();
+  paint();
+}
+function followLink() {
+  const at = new URLSearchParams(location.hash.slice(1));
+  if (!at.has("sample")) return;
+  landing = at;
+  for (const box of document.querySelectorAll("dialog[open]")) box.close();
+  if (match && sampleOpen) land();
+  else $("sample").click();
+}
+addEventListener("hashchange", followLink);
+followLink();
 </script>
   </body>
 </html>

@@ -105,10 +105,16 @@ function reader(task, on) {
   return worker;
 }
 // The file of the open match. The small file is made from it again.
-let source;
-function load(file) {
+let source,
+  sampleOpen = false;
+function load(file, sample = false) {
   if (!file) return;
   playing = false;
+  sampleOpen = sample;
+  stopFilm();
+  $("moment").close();
+  // A link to the sample must not bring it back after a reload.
+  if (!sample && location.hash) dropAddress(location.search);
   source = null;
   stopShare();
   match = null;
@@ -138,7 +144,8 @@ function load(file) {
       stopJob();
       source = file;
       try {
-        return start(data);
+        start(data);
+        return sample && land();
       } catch (e) {
         // A small file can be put together by hand, so it may lack what the player needs.
         console.error(e);
@@ -152,6 +159,11 @@ function load(file) {
     status("status.reading", { p: pct(Math.floor(progress * 100) / 100) });
   });
   job = worker;
+}
+function dropAddress(rest = "") {
+  try {
+    history.replaceState(null, "", location.pathname + rest);
+  } catch {}
 }
 // The sample is a script, because the page is not allowed to open connections.
 $("sample").onclick = () => {
@@ -169,7 +181,7 @@ $("sample").onclick = () => {
     delete window.replaySample;
     // Another file was opened in the meantime.
     if (done()) return;
-    load(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], "sample.openreplay"));
+    load(new File([Uint8Array.from(atob(text), (c) => c.charCodeAt(0))], "sample.openreplay"), true);
   };
   $("sample").disabled = true;
   status("status.sample");
@@ -230,7 +242,7 @@ function start(data) {
   match = data;
   $("names").checked = false;
   // A small file usually comes without names.
-  for (const id of ["names", "cardNames"]) {
+  for (const id of ["names", "cardNames", "momentNames"]) {
     $(id).disabled = nameless();
     $(id).parentElement.title = $(id).disabled ? say("share.noNames") : "";
     if ($(id).disabled) $(id).parentElement.dataset.i18nTitle = "share.noNames";
@@ -3424,52 +3436,6 @@ function signature(c, w, y) {
   c.fillText("Open Replay, thenoban.github.io/open-replay", w, y);
   c.textAlign = "left";
 }
-$("saveMap").onclick = async () => {
-  const w = width,
-    h = height;
-  notice(await savePicture(fileStem() + "-" + clock(time).replace(":", "-"), w, h + 76, Math.max(2, devicePixelRatio || 1), (c) => {
-    c.fillStyle = INK.panel;
-    c.fillRect(0, 0, w, h + 76);
-    c.fillStyle = INK.text;
-    c.font = "600 20px " + DIN;
-    c.fillText(clock(time), 14, 29);
-    let x = 14 + c.measureText(clock(time)).width + 22;
-    match.sides.forEach((side, i) => {
-      const text = side + "  " + (at(overview.tickets[side]) ?? "–");
-      c.fillStyle = colors[i % 4];
-      c.fillRect(x, 15, 5, 17);
-      c.fillStyle = INK.text;
-      c.fillText(text, x + 12, 29);
-      x += 12 + c.measureText(text).width + 22;
-    });
-    c.font = "16px " + DIN;
-    c.fillStyle = INK.soft;
-    if (x + c.measureText($("layer").textContent).width < w - 14) c.fillText($("layer").textContent, x, 29);
-    c.save();
-    c.translate(0, 44);
-    c.beginPath();
-    c.rect(0, 0, w, h);
-    c.clip();
-    const screen = ctx;
-    ctx = c;
-    try {
-      paint();
-    } finally {
-      ctx = screen;
-    }
-    // Painting starts with a cleared canvas, so the ground goes underneath afterwards.
-    c.globalCompositeOperation = "destination-over";
-    c.fillStyle = "#15191b";
-    c.fillRect(0, 0, w, h);
-    c.restore();
-    const long = $("scale").offsetWidth;
-    c.fillStyle = INK.text;
-    c.fillRect(14, h + 59, long, 2);
-    c.font = "14px " + DIN;
-    c.fillText($("scale").textContent, 14, h + 74 - 20);
-    if (w > 480) signature(c, w - 14, h + 64);
-  }));
-};
 // The shared picture names only the card's own player or members, nobody they met.
 function cardPicture(c) {
   const W = 1200,
@@ -3615,9 +3581,7 @@ for (const code of languages())
 $("language").onchange = (e) => {
   savedLanguage.set(e.target.value);
   // Drop ?lang= so that a reload keeps this choice.
-  try {
-    history.replaceState(null, "", location.pathname);
-  } catch {}
+  dropAddress();
   useLanguage(e.target.value);
 };
 $("legendPanel").open = matchMedia("(min-width: 1400px) and (min-height: 850px)").matches;

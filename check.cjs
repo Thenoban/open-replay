@@ -4,6 +4,30 @@ const fs = require("node:fs"),
   summarize = require("./summary.js"),
   files = require("./pack.js");
 require("./zones.js");
+// The film file: every box fits its parent, and the index points at the frames.
+const filmCheck = async () => {
+  const frames = [5, 3, 9].map((n, i) => ({ data: new Uint8Array(n).fill(i + 1), key: i === 0 })),
+    file = Buffer.from(await require("./film.js")({ width: 1280, height: 720, rate: 30, config: new Uint8Array([1, 66, 0, 31]), color: null, frames }).arrayBuffer()),
+    found = {},
+    inside = { moov: 8, trak: 8, mdia: 8, minf: 8, dinf: 8, stbl: 8, dref: 16, stsd: 16, avc1: 86 },
+    walk = (at, end) => {
+      while (at < end) {
+        const size = file.readUInt32BE(at), name = file.toString("latin1", at + 4, at + 8);
+        assert(size >= 8 && at + size <= end, "Box " + name + " does not fit");
+        found[name] = at;
+        if (inside[name]) walk(at + inside[name], at + size);
+        at += size;
+      }
+      assert.equal(at, end);
+    };
+  walk(0, file.length);
+  assert.deepEqual(Object.keys(found).filter((n) => !["free"].includes(n)), ["ftyp", "moov", "mvhd", "trak", "tkhd", "mdia", "mdhd", "hdlr", "minf", "vmhd", "dinf", "dref", "url ", "stbl", "stsd", "avc1", "avcC", "stts", "stss", "stsc", "stsz", "stco", "mdat"]);
+  const offset = file.readUInt32BE(found.stco + 16);
+  assert.equal(offset, found.mdat + 8);
+  assert.deepEqual([...file.subarray(offset)], frames.flatMap((f) => [...f.data]));
+  assert.deepEqual([0, 1, 2].map((i) => file.readUInt32BE(found.stsz + 20 + i * 4)), [5, 3, 9]);
+  assert.equal(file.readUInt32BE(found.mvhd + 24) / file.readUInt32BE(found.mvhd + 20), 0.1);
+};
 const buffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 // The first place where two results differ. Only places, directions and angles may be rounded.
 const rounded = /\.(x|y|z|points|aim|flight|turn|origin|direction|normal|surfaceNormal|center|xyz|rawHit|traceStart|traceEnd|position|hit|start)(\.\d+)*$/;
@@ -803,6 +827,7 @@ for (const path of process.argv.slice(2)) {
   console.log(r.layer, r.packets, result);
 }
 (async () => {
+  await filmCheck();
   for (const run of later) await run();
   console.log("PASS");
 })().catch((e) => {

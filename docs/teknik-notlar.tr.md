@@ -288,3 +288,15 @@ Karneyi `summary.js` içindeki `cardsOf` hesaplar, `player.js` ekrana ve resme �
 - **Sürüm:** Okuyucu yalnız 1. sürümü tanır ve başkasına "daha yeni sürüm gerekir" der. Sürüm ilk kez artınca eski dosyalar da okunmalı ya da onlara ayrı bir mesaj yazılmalı.
 
 Kayıt alma rehberindeki ayarlar oyunun örnek `Server.cfg` dosyasındaki açıklamalardan ve sunucu sağlayıcılarının rehberlerinden alındı, bu projede ayrıca denenmedi. Oyuncunun kendi bilgisayarında alınmış yalnız üç kısa atış alanı kaydı okundu.
+
+## Bir anı paylaşma: resim, video, bağlantı
+
+Haritadaki kamera düğmesi tek pencere açar (`moment.js`). Önizleme, videonun çizildiği tuvalin kendisidir.
+
+- **Çizim:** `mapPicture` haritayı başka bir boyut, an ve kamerayla başka bir tuvale çizer. Oynatıcının durumunu aynı çağrı içinde geri koyar, araya hiçbir `await` girmez.
+- **Video:** Kareler tek tek çizilip tarayıcının `VideoEncoder` arayüzüyle H.264'e çevrilir. Ekran kaydı değildir, bu yüzden yavaş bilgisayar kare atlatmaz. 30 kare/sn, 1280×720, sessiz. Bit hızı dosya yaklaşık 9 MB'ı aşmayacak şekilde seçilir. Ölçüm (Chrome, ekransız): 20 saniyelik video 8-9 sn'de 3,8 MB, 60 saniyelik video 21 sn'de 9,0 MB.
+- **MP4:** `film.js` dosyayı kendisi yazar: tek görüntü izi, dizin başta. Kare sırası değişirse ya da kare eksilirse dosya yazılmaz, sıradaki H.264 profili denenir.
+- **Diskten açılan sayfa:** Tarayıcı oyunun görselleri çizilmiş tuvali vermez. Video görseller olmadan hazırlanır ve bu söylenir.
+- **Bağlantı:** Yalnız örnek maçta vardır, çünkü başka bir maçın dosyası sitede değildir. `#sample=<işaret>&t=<saniye>&x=&y=&z=&u=` biçimindedir. İşaret maçın süresinden gelir. Örnek değiştirilirse eski bağlantılar maçı baştan açar.
+- **Kısa telefon ekranı:** 700 px'ten kısa ekranlarda harita ve listeler daralır, oynat düğmesi görünür kalır. Yatay telefonda sayfa hâlâ kaydırılır.
+- **Sınanmayan:** Videoyu Chrome çözüp sonuna kadar oynattı. Discord, telefon ve başka tarayıcılar denenmedi.

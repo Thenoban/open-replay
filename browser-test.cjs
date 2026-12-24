@@ -80,11 +80,12 @@ async function cardTest(page, errors) {
   assert(Math.abs(now.time - (spot.ms - 3000)) < 60000 && now.time >= spot.ms - 3000 - 15000, JSON.stringify([spot, now]));
   assert.equal(await page.evaluate((id) => cards.person(id), now.owner), now.card);
   // The map as a picture, in both ways the page can be opened.
+  await page.locator("#momentOpen").click();
   const map = await saved("#saveMap");
   assert(map.size > 30000 && /-\d\d-\d\d\.png$/.test(map.name), map.name);
   assert.equal(await page.evaluate(() => ctx === $("map").getContext("2d")), true);
-  // The notice hides after six seconds, which a busy computer can exceed here.
-  await page.waitForFunction(() => $("notice").dataset.i18n?.startsWith("saved.") && $("notice").textContent);
+  await page.waitForFunction(() => /indirildi/.test($("momentNote").textContent));
+  await page.locator("#moment .close").click();
   // Escape closes the card, and playback keys do not reach the player behind it.
   await page.evaluate((id) => openCard("player", id), squad.id);
   await page.locator("#closeCard").focus();
@@ -95,6 +96,64 @@ async function cardTest(page, errors) {
   assert(await page.locator("#card").isHidden());
   await page.evaluate((id) => openCard("player", id), first.id);
   assert.deepEqual(errors, []);
+}
+// A film of the match is played again by the browser, and the player stands where it stood.
+async function momentTest(page) {
+  await page.evaluate(() => {
+    playing = false;
+    jump(match.duration / 2);
+    focusUnit([...personAt.values()].find((a) => a.side));
+    const real = CanvasRenderingContext2D.prototype.fillText;
+    window.drawnTexts = new Set();
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { drawnTexts.add(String(text)); return real.call(this, text, ...rest); };
+    window.realText = real;
+  });
+  const state = () => page.evaluate(() => JSON.stringify([time, panX, panY, zoom, match.fit, width, height, selected?.id, playing, plain, ctx === $("map").getContext("2d")]));
+  const before = await state();
+  await page.locator("#momentOpen").click();
+  assert(await page.locator("#copyLink").isHidden(), "Only the sample has links");
+  // A long stretch needs a higher speed.
+  await page.locator("#clipLength").selectOption("300000");
+  assert.equal(await page.locator("#clipSpeed").inputValue(), "8");
+  // Cancelling stops the work and frees the controls.
+  await page.locator("#clipSave").click();
+  assert(await page.locator("#saveMap").isDisabled());
+  await page.locator("#clipCancel").click();
+  assert.deepEqual(await page.evaluate(() => [filming, $("clipSave").disabled, $("clipProgress").hidden, $("momentNote").textContent]), [null, false, true, ""]);
+  await page.locator("#momentBack").click();
+  await page.locator("#clipLength").selectOption("10000");
+  const span = await page.evaluate(() => filmSpan());
+  assert.equal(span[1] - span[0], 10000);
+  const [made] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.locator("#clipSave").click()]);
+  assert.match(made.suggestedFilename(), /^open-replay-[\w-]+-\d\d-\d\d\.mp4$/);
+  assert.match(await page.locator("#momentNote").textContent(), assets ? /adları gizli.*yalnız sitede/ : /adları gizli/);
+  assert.deepEqual(await page.evaluate(() => {
+    CanvasRenderingContext2D.prototype.fillText = realText;
+    return Object.values(match.players).map((p) => p.alias).filter((a) => a && drawnTexts.has(a));
+  }), []);
+  await page.locator("#moment .close").click();
+  assert.equal(await state(), before);
+  const other = await page.context().browser().newPage();
+  const film = await other.evaluate(async (data) => {
+    const v = document.createElement("video"), c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), seen = [];
+    v.muted = true;
+    v.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (x) => x.charCodeAt(0))], { type: "video/mp4" }));
+    await new Promise((done, fail) => { v.onloadeddata = done; v.onerror = () => fail(Error(v.error.message)); });
+    [c.width, c.height] = [v.videoWidth, v.videoHeight];
+    for (const t of [0.05, 0.6, 1.1]) {
+      const shown = new Promise((done) => v.requestVideoFrameCallback(done));
+      v.currentTime = t;
+      await shown;
+      g.drawImage(v, 0, 0);
+      // The line above the map has the page's panel color, and the map itself changes.
+      seen.push([g.getImageData(4, 4, 1, 1).data[0], g.getImageData(0, 60, c.width, 600).data.reduce((n, x) => (n * 31 + x) >>> 0, 7)]);
+    }
+    return { size: [c.width, c.height], long: v.duration, panel: seen.map((s) => Math.abs(s[0] - 35) < 6), different: new Set(seen.map((s) => s[1])).size };
+  }, require("node:fs").readFileSync(await made.path()).toString("base64"));
+  await other.close();
+  assert.deepEqual([film.size, film.panel, film.different], [[1280, 720], [true, true, true], 3]);
+  assert(Math.abs(film.long - 1.25) < 0.05, "Film length " + film.long);
+  await page.locator("#fit").click();
 }
 // Save the match as a small file, open that file and find the same match in it.
 async function shareTest(page, file) {
@@ -208,7 +267,34 @@ async function shareTest(page, file) {
       await page.locator("#viewer").waitFor({ timeout: 20000 });
       assert.deepEqual(await page.evaluate(() => [$("names").disabled, Object.values(match.players).some((p) => p.alias), overview.players.length > 60, statusNow[0]]),
         [true, false, true, undefined]);
-      await page.reload();
+      // A link leads to the same place and soldier, and a changed or broken one opens the match from the start.
+      await page.evaluate(() => {
+        playing = false;
+        jump(600000);
+        focusUnit([...personAt.values()].find((a) => a.side));
+      });
+      await page.locator("#momentOpen").click();
+      await page.locator("#copyLink").click();
+      const link = await page.locator("#momentLink").inputValue();
+      assert.match(link, /^https:\/\/thenoban\.github\.io\/open-replay\/#sample=\w+&t=600\.0&x=-?\d+&y=-?\d+&z=[\d.]+&u=\d+$/);
+      const spot = await page.evaluate(() => [shown.panX, shown.panY, shown.zoom / shown.fit, shown.selected.id]);
+      await page.locator("#moment .close").click();
+      const arrive = async (hash, fresh) => {
+        if (fresh) await page.goto("about:blank");
+        await page.goto(home + hash);
+        await page.waitForFunction(() => !$("viewer").hidden && !landing, null, { timeout: 20000 });
+        return page.evaluate(() => { playing = false; return [time, panX, panY, zoom / match.fit, selected?.id]; });
+      };
+      const near = (now) => assert(now[0] >= 600000 && now[0] < 615000 && now[4] === spot[3] && Math.abs(now[3] - spot[2]) < 0.02, JSON.stringify([now, spot]));
+      near(await arrive(new URL(link).hash, true));
+      await page.evaluate(() => jump(0));
+      near(await arrive(new URL(link).hash.replace("t=600.0", "t=601.0")));
+      for (const hash of ["#sample", "#sample=old&t=600", new URL(link).hash.replace(/&.*/, "&t=x&x=1e99&y=&z=-5&u=__proto__")]) {
+        const now = await arrive(hash, true);
+        assert(now[0] < 15000 && now.slice(1, 4).every(Number.isFinite) && now[4] === undefined, hash + JSON.stringify(now));
+      }
+      await page.goto("about:blank");
+      await page.goto(home);
     }
     await page.locator("#previewPlay").click();
     await page.waitForFunction(() => Number(document.querySelector("#previewSeek").value)>22.1);
@@ -881,6 +967,7 @@ async function shareTest(page, file) {
       await page.locator("#play").click();
       const old = await page.evaluate(() => time);
       await page.waitForFunction((t) => time > t + 100, old);
+      await momentTest(page);
       await shareTest(page, file);
       await page.setViewportSize({ width: 390, height: 760 });
       await page.locator("#layerToggle").click();
@@ -898,6 +985,19 @@ async function shareTest(page, file) {
           focusUnit([...personAt.values()].find((a) => a.side));
           return $("fit").getBoundingClientRect().bottom <= $("follow").getBoundingClientRect().top && !$("info").hidden && !$("follow").hidden;
         }), "Map buttons do not fit next to a selected soldier at " + w);
+      }
+      // The play button stays in view on low screens, also below the card of a selected soldier.
+      for (const [w, h] of [[360, 560], [360, 640], [390, 760]]) {
+        await page.setViewportSize({ width: w, height: h });
+        for (const unit of [false, true])
+          assert(await page.evaluate((on) => {
+            if (on) focusUnit([...personAt.values()].find((a) => a.side));
+            else $("fit").click();
+            return $("play").getBoundingClientRect().bottom <= innerHeight && map.clientHeight >= 110;
+          }, unit), "Play button out of view at " + w + "x" + h);
+        await page.locator("#momentOpen").click();
+        assert(await page.evaluate(() => $("moment").scrollWidth <= $("moment").clientWidth && $("moment").getBoundingClientRect().right <= innerWidth));
+        await page.locator("#moment .close").click();
       }
       await page.locator("#fit").click();
       for (const code of ["en", "de", "ru", "tr"]) {

@@ -15,6 +15,7 @@ Watch your Squad match again on a 2D map, in the browser. Open Replay reads the 
 3. Click a key moment, or select a soldier on the map to follow them.
 4. Open a player's or a squad's **match card** from the scoreboard, the squad list or the selected soldier, and save it as a picture.
 5. Press **Share match** to save the whole match as a small file for others.
+6. Press the camera button on the map to save **the current moment** as a picture or as a video of up to one minute. In the sample match you can also copy a link to that moment.
 
 Without a connection, download [`OpenReplay.html`](OpenReplay.html) and open it. It is the whole player in one file. Put the `assets` folder next to it to see the game's maps and icons.
 
@@ -40,7 +41,7 @@ One recording is enough for everyone in the match, because you can share it as a
 - **Events:** damage, wounds, deaths, revives and destroyed vehicles, with the source where the recording contains it.
 - **Players:** who is on the map now, the squads with their leader, founder and lock, the commander, and the game's own scoreboard.
 - **Match card:** the whole match of one player or one squad on one page: downs by weapon, who they met, time in vehicles, what they built, and a line from the first to the last minute. Click a mark to watch that moment.
-- **Pictures:** save the map or a match card as a PNG.
+- **Pictures and videos:** save the map or a match card as a PNG, or a stretch of the match as an MP4 (1280×720, no sound, about 9 MB at most). The video follows the soldier you follow. It is made in your browser, so it needs one that can encode H.264.
 - **Small match files:** save a match as an `.openreplay` file. A recording of 343 MB became 5.7 MB. Score, events and match cards stay the same, movements may be off by about 35 cm.
 - **Vehicles:** health of the hull and of each part, and what every hit damaged.
 - **Grenades, smoke, drones and UAVs:** the way they came and where they went off.
@@ -59,7 +60,7 @@ A small match file contains no player names unless you add them when you save it
 - Tested with six recordings of full matches: vanilla Tallil Outskirts, Narva, Yehorivka and Al Basrah, and two on a modded Gorodok layer. Other maps and mods may work but have not been tested.
 - Full matches were tested with server recordings only. In a player's own recording, soldiers far away from that player may be missing.
 - Tested in Chrome on Windows. Files can be up to 1 GiB.
-- The maps and icons come from the game and are in the `assets` folder. A page opened from your disk cannot save them, so its pictures come without the game's map and icons. Without that folder the player shows a movement density layer and its own symbols. Maps from mods have no background.
+- The maps and icons come from the game and are in the `assets` folder. A page opened from your disk cannot save them, so its pictures and videos come without the game's map and icons. Without that folder the player shows a movement density layer and its own symbols. Maps from mods have no background.
 - Smoke from vehicle launchers and mortars is not shown, because the recording has no object for it. The size of a smoke circle is not a measurement.
 - Some values are estimates and the player labels them that way. Do not use the results as the only evidence for a ban.
 

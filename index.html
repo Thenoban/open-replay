@@ -55,6 +55,31 @@
         <button id="shareSave" class="primary" data-i18n="share.save"></button>
       </div>
     </dialog>
+    <dialog id="moment" aria-labelledby="momentTitle">
+      <button class="quiet close" data-i18n-label="ui.close">×</button>
+      <h2 id="momentTitle" data-i18n="moment.title"></h2>
+      <canvas id="momentView"></canvas>
+      <div id="momentRow">
+        <div>
+          <button id="momentBack" class="busy" data-i18n-title="moment.back" data-i18n-label="moment.back">−5</button>
+          <output id="momentClock"></output>
+          <button id="momentNext" class="busy" data-i18n-title="moment.next" data-i18n-label="moment.next">+5</button>
+        </div>
+        <label><span data-i18n="moment.length"></span> <select id="clipLength" class="busy"></select></label>
+        <label><span data-i18n="play.speed"></span> <select id="clipSpeed" class="busy"></select></label>
+        <label><input type="checkbox" id="momentNames" /> <span data-i18n="layers.names"></span></label>
+      </div>
+      <p class="soft" id="clipRange"></p>
+      <input id="momentLink" type="text" readonly hidden data-i18n-label="moment.link" />
+      <div class="foot">
+        <progress hidden id="clipProgress" max="1"></progress>
+        <span id="momentNote" role="status"></span>
+        <button hidden id="clipCancel" data-i18n="home.cancel"></button>
+        <button hidden id="copyLink" class="busy" data-i18n="moment.link"></button>
+        <button id="saveMap" class="busy" data-i18n="moment.picture"></button>
+        <button id="clipSave" class="primary busy" data-i18n="moment.film"></button>
+      </div>
+    </dialog>
     <dialog id="record" aria-labelledby="recordTitle">
       <button class="quiet close" data-i18n-label="ui.close">×</button>
       <h2 id="recordTitle" data-i18n="record.title"></h2>
@@ -138,7 +163,7 @@
           <button id="wide" data-i18n-title="map.panel" data-i18n-label="map.panel"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M11.5 3v12"/></svg></button>
           <button id="plus" data-i18n-title="map.in" data-i18n-label="map.in">+</button>
           <button id="minus" data-i18n-title="map.out" data-i18n-label="map.out">−</button>
-          <button id="saveMap" data-i18n-title="map.save" data-i18n-label="map.save"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5h3L6.5 3h5L13 5.5h3v9H2z"/><circle cx="9" cy="9.7" r="2.8"/></svg></button>
+          <button id="momentOpen" data-i18n-title="moment.title" data-i18n-label="moment.title"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5h3L6.5 3h5L13 5.5h3v9H2z"/><circle cx="9" cy="9.7" r="2.8"/></svg></button>
           <button id="fit" data-i18n-title="map.fit" data-i18n-label="map.fit"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button>
         </div>
         <div id="notice" role="status" hidden></div>
@@ -317,6 +342,8 @@
     <script src="summary.js"></script>
     <script src="atlas.js"></script>
     <script src="zones.js"></script>
+    <script src="film.js"></script>
     <script src="player.js"></script>
+    <script src="moment.js"></script>
   </body>
 </html>

@@ -115,8 +115,15 @@ dialog ol { margin: 0; padding-left: 20px; }
 dialog li { margin: 0 0 8px; }
 dialog .soft { color: var(--soft); }
 dialog .foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 14px; margin-top: 20px; }
-#shareNote { flex: 1 1 200px; }
-#shareNote:empty { display: none; }
+:is(#shareNote, #momentNote) { flex: 1 1 200px; }
+:is(#shareNote, #momentNote):empty { display: none; }
+#moment { width: min(760px, 94vw); }
+#momentView { display: block; width: 100%; aspect-ratio: 16 / 9; background: #15191b; border-radius: 6px; }
+#momentRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 14px; }
+#momentRow div { display: flex; align-items: center; gap: 8px; }
+#momentClock { min-width: 58px; text-align: center; font: 600 20px var(--din); font-variant-numeric: tabular-nums; }
+#momentLink { width: 100%; padding: 8px 11px; border-radius: 6px; background: var(--ground); border: 1px solid var(--line); }
+#momentLink[hidden] { display: none; }
 #closeHelp, dialog .close { float: right; font-size: 22px; line-height: 1; padding: 6px 10px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; margin: 18px 0; }
 dt { color: var(--soft); }
@@ -376,7 +383,7 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   /* With a selected soldier the map is low. Two rows leave room for the name below them. */
   #tools { grid-template-columns: repeat(6, 19px); }
   #tools button { width: auto; grid-column: span 2; }
-  #tools :is(#saveMap, #fit) { grid-column: span 3; }
+  #tools :is(#momentOpen, #fit) { grid-column: span 3; }
   #follow { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #follow::before { content: "×"; float: right; margin-left: 10px; color: var(--soft); }
   #follow::after { content: none; }
@@ -391,6 +398,11 @@ footer { grid-column: 1 / -1; padding: 8px 16px 12px; background: var(--panel); 
   #server { display: none; }
   #keyMoments { height: 22px; }
   #keyMoments .zone, #keyMoments .second { display: none; }
+}
+/* On a low screen the map and the lists give way, so that the play button stays in view. */
+@media (max-width: 900px) and (max-height: 700px) {
+  body:not(.wide) #viewer { grid-template-rows: minmax(110px, 1fr) minmax(150px, 42%) auto; }
+  body:not(.wide):has(#info:not([hidden])) #viewer { grid-template-rows: minmax(150px, 1fr) minmax(150px, 48%) auto; }
 }
 @media (max-width: 520px) {
   .brand span, #shareOpen span { display: none; }

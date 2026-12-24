@@ -15,6 +15,7 @@ Squad maçını tarayıcıda, 2B harita üzerinde yeniden izle. Open Replay, oyu
 3. Bir önemli ana tıkla ya da haritada bir asker seçip takip et.
 4. Skor tablosundan, manga listesinden ya da seçili askerden **maç karnesini** aç, istersen resim olarak indir.
 5. Maçın tamamını başkalarına küçük bir dosya olarak vermek için **Maçı paylaş** düğmesine bas.
+6. Haritadaki kamera düğmesiyle **o anı** resim ya da en çok bir dakikalık video olarak indir. Örnek maçta o ana giden bir bağlantı da kopyalayabilirsin.
 
 İnternetsiz kullanım için [`OpenReplay.html`](../OpenReplay.html) dosyasını indirip aç. Oynatıcının tamamı bu tek dosyadadır.
 

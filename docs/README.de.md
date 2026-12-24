@@ -15,6 +15,7 @@ Sieh dir dein Squad-Match im Browser auf einer 2D-Karte noch einmal an. Open Rep
 3. Klicke auf einen wichtigen Moment oder wähle auf der Karte einen Soldaten, um ihm zu folgen.
 4. Öffne aus der Punktetabelle, der Truppliste oder beim gewählten Soldaten den **Spielbericht** und speichere ihn als Bild.
 5. Mit **Match teilen** speicherst du das ganze Match als kleine Datei für andere.
+6. Mit der Kamerataste auf der Karte speicherst du **den aktuellen Moment** als Bild oder als Video von höchstens einer Minute. Im Beispielmatch kannst du auch einen Link zu diesem Moment kopieren.
 
 Für die Nutzung ohne Internet lade [`OpenReplay.html`](../OpenReplay.html) herunter und öffne die Datei. Sie enthält den ganzen Player.
 
